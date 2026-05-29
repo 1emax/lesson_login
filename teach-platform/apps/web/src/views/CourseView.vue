@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCourseStore } from '@/stores/course';
 import BaseCard from '@/components/ui/BaseCard.vue';
@@ -10,6 +10,10 @@ import { Lock, PlayCircle, CheckCircle, Clock } from '@lucide/vue';
 
 const courseStore = useCourseStore();
 const router = useRouter();
+
+onMounted(async () => {
+  await courseStore.fetchCourse('c_python');
+});
 
 const selectedUnlockPartId = ref<string | null>(null);
 
@@ -38,15 +42,16 @@ const submitUnlockRequest = () => {
         <div class="flex items-center gap-sm mb-xs">
           <router-link to="/student" class="text-secondary text-sm hover:text-accent">← Мої курси</router-link>
         </div>
-        <h1 class="flex items-center gap-sm">
+        <h1 v-if="courseStore.courseData" class="flex items-center gap-sm">
           <span>{{ courseStore.courseData.icon }}</span>
           {{ courseStore.courseData.title }}
         </h1>
+        <h1 v-else>Loading...</h1>
       </div>
     </div>
 
     <!-- Themes List -->
-    <div class="flex-col gap-xl">
+    <div v-if="courseStore.courseData" class="flex-col gap-xl">
       <div v-for="theme in courseStore.courseData.themes" :key="theme.id" class="theme-section">
         <h2 class="mb-md text-lg">{{ theme.title }}</h2>
         

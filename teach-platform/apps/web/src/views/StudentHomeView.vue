@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onMounted } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { useCourseStore } from '@/stores/course';
 import BaseCard from '@/components/ui/BaseCard.vue';
@@ -10,6 +11,12 @@ import { useRouter } from 'vue-router';
 const authStore = useAuthStore();
 const courseStore = useCourseStore();
 const router = useRouter();
+
+onMounted(async () => {
+  if (!courseStore.courseData) {
+    await courseStore.fetchCourse('c_python');
+  }
+});
 
 const navigateToCourse = () => {
   router.push('/student/course/python');
@@ -55,7 +62,7 @@ const navigateToCourse = () => {
     <h2 class="mb-md">Мої курсу</h2>
     <div class="grid-2">
       <!-- Active Course -->
-      <BaseCard interactive statusLine="accent" @click="navigateToCourse">
+      <BaseCard v-if="courseStore.courseData" interactive statusLine="accent" @click="navigateToCourse">
         <div class="flex-between mb-md">
           <div class="flex items-center gap-sm">
             <span class="text-xl">{{ courseStore.courseData.icon }}</span>

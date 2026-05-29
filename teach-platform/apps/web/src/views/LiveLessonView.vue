@@ -4,10 +4,14 @@ import BaseCard from '@/components/ui/BaseCard.vue';
 import BaseButton from '@/components/ui/BaseButton.vue';
 import { useRouter } from 'vue-router';
 import { Eye, MessageCircle, AlertTriangle } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
 
 const lessonStore = useLessonStore();
 const router = useRouter();
+
+onMounted(() => {
+  lessonStore.teacherJoinGroup('python-101');
+});
 
 // Derived computed stats for the header
 const stats = computed(() => {

@@ -4,10 +4,12 @@ import { useRouter } from 'vue-router';
 import { useWatchStore } from '@/stores/watch';
 import { useLessonStore } from '@/stores/lesson';
 import { useAuthStore } from '@/stores/auth';
+import { api } from '@/api';
 import BaseButton from '@/components/ui/BaseButton.vue';
 import ProgressBar from '@/components/ui/ProgressBar.vue';
 import TeacherCursor from '@/components/TeacherCursor.vue';
-import { Play, HelpCircle, ArrowLeft, ArrowRight, Eye } from '@lucide/vue';
+import BaseModal from '@/components/ui/BaseModal.vue';
+import { Play, HelpCircle, ArrowLeft, ArrowRight, Eye, Sparkles } from '@lucide/vue';
 
 const router = useRouter();
 const watchStore = useWatchStore();
@@ -19,8 +21,10 @@ const consoleOutput = ref<string>('');
 const isSubmitting = ref(false);
 const isCompleted = ref(false);
 
+const isAiLoading = ref(false);
+const aiHint = ref<string | null>(null);
+
 const runCode = () => {
-  // Mocking code execution
   consoleOutput.value = "> run \n// No console.log output";
 };
 
@@ -35,8 +39,25 @@ const submitCode = () => {
 
 const requestHelp = () => {
   if (authStore.user) {
-    lessonStore.studentRequestHelp(authStore.user.id, "Я не розумію як додати властивість age.");
-    alert("Запит про допомогу надіслано вчителю.");
+    lessonStore.studentRequestHelp(authStore.user.id, "Запит на допомогу відправлено вчителю.");
+  }
+};
+
+const askAiHelp = async () => {
+  isAiLoading.value = true;
+  aiHint.value = null;
+  try {
+    const res = await api.post('/prompts/diagnose', {
+      code: codeInput.value,
+      language: 'javascript',
+      taskDescription: "Створіть об'єкт dog з полями name, age, breed"
+    });
+    aiHint.value = res.data.feedback;
+  } catch (error) {
+    console.error(error);
+    aiHint.value = "Вибачте, ШІ наразі недоступний.";
+  } finally {
+    isAiLoading.value = false;
   }
 };
 
@@ -44,18 +65,21 @@ const nextStep = () => {
   router.push('/student/course/python');
 };
 
-// Simulate student sending mouse movements to teacher (if teacher is watching)
-const handleMouseMove = (_e: MouseEvent) => {
-  // We don't need to send it if we are the student here, 
-  // but if we were testing the full duplex, we'd emit it.
-};
+const handleMouseMove = (_e: MouseEvent) => {};
 
 onMounted(() => {
   window.addEventListener('mousemove', handleMouseMove);
+  if (authStore.user?.role === 'student') {
+    lessonStore.emitStudentStatus(authStore.user, 'active');
+    watchStore.joinWatchRoom(authStore.user.id);
+  }
 });
 
 onUnmounted(() => {
   window.removeEventListener('mousemove', handleMouseMove);
+  if (authStore.user?.role === 'student') {
+    lessonStore.emitStudentStatus(authStore.user, 'idle');
+  }
 });
 </script>
 
@@ -152,9 +176,12 @@ console.log(cat.name); // Виведе: Барсік</code></pre>
 
     <!-- Bottom Action Bar -->
     <footer class="learning-footer">
-      <div class="flex-1">
+      <div class="flex-1 flex gap-sm">
         <BaseButton variant="ghost" size="sm" @click="requestHelp">
           <HelpCircle :size="16" /> Потрібна допомога
+        </BaseButton>
+        <BaseButton variant="secondary" size="sm" @click="askAiHelp" :isLoading="isAiLoading">
+          <Sparkles :size="16" class="text-accent" /> AI Підказка
         </BaseButton>
       </div>
 
@@ -181,6 +208,19 @@ console.log(cat.name); // Виведе: Барсік</code></pre>
 
     <!-- Absolute Live Cursor Overlay -->
     <TeacherCursor v-if="watchStore.isTeacherWatching" />
+
+    <!-- AI Hint Modal -->
+    <BaseModal 
+      :isOpen="!!aiHint" 
+      title="Підказка від ШІ" 
+      @close="aiHint = null"
+    >
+      <div class="ai-hint-content" v-html="aiHint?.replace(/\n/g, '<br>')"></div>
+      
+      <template #footer>
+        <BaseButton variant="primary" @click="aiHint = null">Зрозуміло</BaseButton>
+      </template>
+    </BaseModal>
   </div>
 </template>
 
@@ -271,4 +311,16 @@ console.log(cat.name); // Виведе: Барсік</code></pre>
 .flex-2 { flex: 2; }
 .px-lg { padding-left: 1.5rem; padding-right: 1.5rem; }
 .h-full { height: 100%; }
+
+.ai-hint-content {
+  line-height: 1.6;
+  color: var(--text-bright);
+}
+.ai-hint-content code {
+  background: var(--bg-primary);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  font-family: monospace;
+}
 </style>

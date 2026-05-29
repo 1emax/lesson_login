@@ -1,14 +1,29 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { courses } from "../common/seed-data";
+import { PrismaService } from "../prisma/prisma.service";
 
 @Injectable()
 export class CoursesService {
-  listCourses() {
-    return courses;
+  constructor(private prisma: PrismaService) {}
+
+  async listCourses() {
+    return this.prisma.course.findMany();
   }
 
-  getCourse(courseId: string) {
-    const course = courses.find((item) => item.id === courseId);
+  async getCourse(courseId: string) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      include: {
+        themes: {
+          include: {
+            parts: {
+              orderBy: { order: 'asc' }
+            }
+          },
+          orderBy: { order: 'asc' }
+        }
+      }
+    });
+
     if (!course) {
       throw new NotFoundException(`Course ${courseId} was not found`);
     }
