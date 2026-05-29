@@ -89,11 +89,15 @@ Handles live communication during lessons via WebSocket:
 - Student clicked "I need help"
 - Student has been idle for N minutes
 - Student completed all parts
+- Student requested an unlock for a future part
+- Student code state and cursor coordinates (when teacher is watching)
 
 **Events flowing Teacher → Student:**
 - Teacher sent a hint/answer to help request
 - Teacher activated competition mode
 - Teacher pushed a code snippet
+- Teacher granted unlock request
+- Teacher's cursor coordinates and text selections (overlay on student screen)
 
 ### 2.3 Code Execution Service
 
@@ -132,7 +136,7 @@ User (teacher/student/admin)
  │
  ├── belongs to → Group (many-to-many)
  │
- └── has → Progress (per Part)
+ └── has → Progress (per Part, tracks locked/unlocked state)
       │
       └── has → Submissions (code attempts)
 
@@ -150,14 +154,18 @@ Group
  │
  ├── has → Users (students)
  ├── has → Teacher (user)
- └── assigned → ProgrammingLanguage
+ ├── assigned → ProgrammingLanguage
+ └── has → HomeworkTasks (generated post-lesson)
 
-HelpRequest
+HelpRequest & UnlockRequest
  │
  ├── from → User (student)
  ├── on → Part/Step
- ├── has → student's current code
- └── has → Response (teacher text or AI-generated)
+ └── has → Response (teacher approval/hint)
+
+AIPromptVersion
+ │
+ └── has → GenerationLog (tracks every AI usage and quality score)
 ```
 
 ### Key Entities Detail
@@ -190,7 +198,7 @@ HelpRequest
 
 **StudentProgress**
 - id, user_id, part_id
-- status (not_started/in_progress/completed/needs_review)
+- status (locked/not_started/in_progress/completed/pending_unlock and maybe `needs_review`)
 - started_at, completed_at
 - attempts_count, hints_used, solution_viewed
 - time_spent_seconds
@@ -206,12 +214,21 @@ HelpRequest
 - programming_language_id
 - created_at
 
-**HelpRequest**
-- id, student_id, step_id, group_id
-- student_code, student_message
-- status (pending/answered/dismissed)
+**HelpRequest & UnlockRequest**
+- id, student_id, step_id/part_id, group_id
+- student_code, student_message (reason for unlock/help)
+- type (help / unlock)
+- status (pending/answered/dismissed/approved/rejected)
 - response_text, response_type (teacher/ai)
 - created_at, responded_at
+
+**AIPromptVersion**
+- id, template_id (e.g., P-01), version_num, content
+- active (boolean)
+
+**AIGenerationLog**
+- id, prompt_version_id, model
+- input_data, output_result, quality_score
 
 ---
 
@@ -262,15 +279,21 @@ HelpRequest
 
 ```
 1. Teacher opens Dashboard → selects Group
-2. Sees real-time status of all students (described in brainstorm doc)
-3. When a student requests help:
-   - Teacher sees the student's code and what they're stuck on
+2. Sees real-time status of all students (active, stuck, idle)
+3. When a student requests help or unlocks:
+   - Teacher receives notification in the dashboard
+   - Teacher can grant unlock or reply to help
+   - Teacher sees (when student need help) the student's code and what they're stuck on
    - Teacher types a hint OR clicks "AI hint" for auto-generated response
    - Student receives hint in real-time
-4. Teacher can activate "Competition" for a specific task:
+4. **Live Intervention (Watch Student)**:
+   - Teacher clicks "👁 Watch" on a struggling student
+   - Teacher sees a reconstructed mirror of the student's code and screen via WebSockets
+   - Teacher moves their mouse and selects text → Student sees an orange "Teacher cursor" and highlight overlay in real-time.
+5. Teacher can activate "Competition" for a specific task:
    - All students receive the same task
    - Leaderboard shows progress in real-time
-5. Lesson ends → teacher sees summary of what was covered, who needs extra attention
+6. Lesson ends → teacher sees summary of what was covered, who needs extra attention → Teacher generates (if want) Group & Individual Homework using AI analytics summary.
 ```
 
 ---

@@ -99,6 +99,7 @@ Responsibilities:
 - Track active students.
 - Track current location per student.
 - Show real-time lesson board.
+- Broadcast teacher screen intervention / live cursor state (Watch Student mode).
 - Record lesson summary.
 
 This is not the same as course progress. A student can make progress outside a live lesson, but the lesson session answers: "what is happening now?"
@@ -124,6 +125,8 @@ Responsibilities:
 - Regenerate scoped sections.
 - Suggest hints.
 - Suggest post-lesson improvements.
+- Generate group & individual Homework tasks.
+- Track prompt versions and generation logs for A/B testing models.
 - Store generation inputs and outputs.
 - Track cost/usage.
 
@@ -177,10 +180,14 @@ Solution
 ProgressRecord
 Submission
 HelpRequest
+UnlockRequest
 LessonSession
 LessonPresence
 ContentVersion
 AIJob
+AIPromptVersion
+AIGenerationLog
+HomeworkTask
 Asset
 TeacherNote
 ReviewItem
@@ -224,9 +231,9 @@ Only published content is visible to students.
 ### Student Progress State
 
 ```text
-not_started -> in_progress -> completed
-                         -> needs_review
-                         -> blocked
+locked -> pending_unlock -> not_started -> in_progress -> completed
+                                                       -> needs_review
+                                                       -> blocked
 ```
 
 "Needs review" is not failure. It means student moved forward but should repeat later.
@@ -269,7 +276,10 @@ student_submitted_exercise
 student_used_hint
 student_viewed_solution
 student_requested_help
+student_requested_unlock
 teacher_answered_help
+teacher_approved_unlock
+teacher_watching_student
 student_became_idle
 student_marked_stuck
 part_completed

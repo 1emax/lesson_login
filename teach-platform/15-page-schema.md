@@ -14,7 +14,7 @@ This document defines every page of the platform, its purpose, what's on it, and
          ▼
 ┌─ STUDENT ───────────────────────────────────────────────────┐
 │  Home (My Courses)                                          │
-│    └─ Course View (theme list + progress)                   │
+│    └─ Course View (theme list + progress + locks/unlocks)   │
 │         └─ Learning Screen (steps, code, practice)          │
 │              ├─ Skill Gate (prerequisite check)             │
 │              └─ Repair Practice (targeted drills)           │
@@ -28,8 +28,11 @@ This document defines every page of the platform, its purpose, what's on it, and
 │    ├─ Group Management (students, approvals)                │
 │    ├─ Course Builder (themes/parts/steps editor)            │
 │    │    └─ AI Content Generator                             │
+│    ├─ Homework Builder (group + individual)                 │
 │    ├─ Live Lesson Dashboard (real-time student tracking)    │
+│    │    ├─ Watch Student (live screen & cursor mirroring)   │
 │    │    └─ Stop & Repair (launch group repair round)        │
+│    ├─ AI Analytics (prompt versioning & metrics)            │
 │    └─ Lesson Summary (post-lesson report)                   │
 │  Competition Control (create, run, results)                 │
 │  Profile & Settings                                         │
@@ -93,17 +96,17 @@ This document defines every page of the platform, its purpose, what's on it, and
 
 ### Page 4: Course View (`/student/course/:id`)
 
-**Purpose:** See all themes in a course with progress per theme.
+**Purpose:** See all themes in a course with progress per theme. Handles lock/unlock states.
 
 | Element | Detail |
 |---|---|
 | Back button | → Student Home |
 | Course header | Icon, name, overall progress bar |
-| Theme list | Each theme as an expandable card |
-| Theme card | Status icon (✅/🔵/🔒), name, parts count, mini progress bar |
-| Expanded theme | Shows parts inside with their status |
-| Part row | Status (done/current/locked), name, concept tags, click → Learning Screen |
-| Locked indicator | 🔒 with "complete previous theme first" tooltip |
+| Theme list | Each theme as an expandable section |
+| Theme header | Status icon (✅/🔵/🔒), name, badge, parts count, mini progress bar |
+| Part row | Visual status (done/current/locked/pending), name, subtitle, click → Learning Screen |
+| Locked indicator | 🔒 with faded UI. Contains "🔓 Запросити розблокування" button if student wants to skip. |
+| Unlock Request Dialog | Form to request teacher approval for skipping a part. |
 
 ---
 
@@ -115,9 +118,11 @@ This document defines every page of the platform, its purpose, what's on it, and
 
 | Panel | Elements |
 |---|---|
+| **Top bar** | Back link, breadcrumbs, step info, theme toggle, and Help button. Also displays "👁 Інна переглядає..." if teacher is watching. |
 | **Left: Content** | Step navigation (dots/tabs at top), explanation text with formatted code snippets (labeled: "Приклад для запуску", "Зламаний код — знайди помилку", "Ваш робочий простір"), images/diagrams, "Explain before continue" checkpoints |
 | **Right: Practice** | Code editor area (syntax highlighted), Run button, Output panel, Error display (friendly translation + original), Submit button, Hint button (progressive reveal), Solution button (with "are you sure?" confirmation) |
 | **Bottom bar** | Progress indicator (step N of M), Previous/Next step buttons, "Потрібна допомога" (help request) button |
+| **Overlays** | Simulated `teacher-cursor` (shows teacher's mouse position and selections in real time). |
 
 **Step types shown differently:**
 - `explanation` — full-width content, no code panel
@@ -337,7 +342,7 @@ DOM           🟢     🟢     🟡    🟢
 | Display name | Editable |
 | Email | Display only |
 | Language toggle | 🇺🇦 Українська / Русский |
-| Theme | Dark (default), Light (future) |
+| Theme | Light and Dark mode, toggleable via `[data-theme="light"]`, code blocks remain dark. |
 | Notifications | On/off for different types |
 
 ---

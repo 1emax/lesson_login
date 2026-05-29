@@ -77,6 +77,15 @@ Every AI generation is tracked:
 - Teacher can compare prompt versions and models via analytics charts
 - Each generated content piece stores its `generation_log_id` for traceability
 
+### Lesson Locks & Unlock Requests
+- Content is progressively locked. Students must finish prerequisite parts to unlock the next part.
+- Students can request manual unlocking from the teacher (sends an "Unlock Request").
+- Teacher can manually unlock parts for a specific student or the whole group.
+
+### Live Cursor Mirroring
+- Real-time "over the shoulder" view: Teacher can watch a student's active screen via WebSocket state reconstruction (no heavy video screen share).
+- Teacher's mouse cursor and text selections are broadcast back to the student's screen in real-time, appearing as an overlay (e.g., orange cursor labeled "Teacher").
+
 ---
 
 ## Content Model
@@ -185,8 +194,8 @@ Each Step has a type:
 
 ## Design System
 
-- **Theme:** Dark mode primary (matching existing lesson style)
-- **Colors:** Based on existing CSS variables:
+- **Theme:** Dark mode primary with full Light mode support (toggleable via `data-theme="light"` on `<html>`). Even in light mode, code editors remain dark.
+- **Colors:** Based on CSS variables (switchable via theme):
   - Background: `#0f172a`
   - Card: `rgba(30, 41, 59, 0.8)` (glassmorphism)
   - Accent: `#6366f1` (indigo)
@@ -249,6 +258,7 @@ Lower priority:
 | Individual lessons | Model as group of one | Simpler data model, same API |
 | Content language | Monolingual content, bilingual UI | Content is created per-group anyway |
 | Real-time dashboard | WebSocket with polling fallback | Teacher needs instant visibility |
+| Live Student View | WebSocket State Reconstruction | Screen sharing is too heavy; sync code state & cursor coords instead. |
 | AI to student directly | No. Teacher-approved hints only | Trust and safety |
 | First exercise types | Text output + multiple choice | Easiest to auto-check |
 | Code execution | Server-side sandbox only | Security, no client-side eval |

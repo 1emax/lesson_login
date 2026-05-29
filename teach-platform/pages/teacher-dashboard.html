@@ -228,9 +228,16 @@
         </button>
         <div class="notif-dropdown" id="notifDropdown">
           <div class="notif-item notif-unread">
+            <span class="notif-icon">🔓</span>
+            <div>
+              <div class="notif-text"><strong>Петро</strong> запросив розблокування: «Цикли»</div>
+              <div class="notif-time">1 хв тому</div>
+            </div>
+          </div>
+          <div class="notif-item notif-unread">
             <span class="notif-icon">🆘</span>
             <div>
-              <div class="notif-text"><strong>Петро</strong> потребує допомоги з «Функції»</div>
+              <div class="notif-text"><strong>Маша</strong> потребує допомоги з «Функції»</div>
               <div class="notif-time">5 хв тому</div>
             </div>
           </div>
@@ -282,7 +289,7 @@
     <!-- Pending approval banner -->
     <div class="banner banner-warning mb-lg animate-slideDown" id="approvalBanner">
       <span>⚠️</span>
-      <span>2 учні очікують підтвердження</span>
+      <span>1 запит на розблокування, 2 нових учні очікують підтвердження</span>
       <a href="#" class="font-semibold" style="color: var(--warning);">Переглянути →</a>
       <button class="banner-dismiss" onclick="document.getElementById('approvalBanner').style.display='none'">✕</button>
     </div>
@@ -567,6 +574,20 @@
       });
     });
   });
+
+  // Theme toggle
+  function toggleTheme() {
+    const html = document.documentElement;
+    const next = html.dataset.theme === 'dark' ? 'light' : 'dark';
+    html.dataset.theme = next;
+    localStorage.setItem('theme', next);
+    updateThemeIcons();
+  }
+  function updateThemeIcons() {
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    document.querySelectorAll('.theme-icon').forEach(el => el.textContent = isDark ? '🌙' : '☀️');
+  }
+  updateThemeIcons();
 </script>
 
 </body>

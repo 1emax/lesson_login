@@ -232,6 +232,18 @@
   </div>
 </nav>
 
+<!-- Watching Indicator (Shown when teacher is observing) -->
+<div class="watching-banner" id="watchingBanner" style="display: none;">
+  <div class="watching-dot"></div>
+  <span>👁 Інна (вчитель) переглядає вашу сторінку</span>
+</div>
+
+<!-- Teacher Cursor (Simulated on student's screen) -->
+<div class="teacher-cursor" id="teacherCursor" style="display: none; left: 50%; top: 50%;">
+  <div class="teacher-cursor-dot"></div>
+  <span class="teacher-cursor-label">Інна</span>
+</div>
+
 <!-- === STEP NAVIGATION === -->
 <div class="step-nav-bar">
   <button class="step-dot step-dot--done" data-tooltip="Що таке об'єкт"></button>
@@ -537,6 +549,32 @@ console.log(dog.name);</textarea>
     document.querySelectorAll('.theme-icon').forEach(el => el.textContent = isDark ? '🌙' : '☀️');
   }
   updateThemeIcons();
+
+  // Simulate Teacher Watching Demo (press 'w' to toggle)
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'w') {
+      const banner = document.getElementById('watchingBanner');
+      const cursor = document.getElementById('teacherCursor');
+      const isWatching = banner.style.display === 'flex';
+      banner.style.display = isWatching ? 'none' : 'flex';
+      cursor.style.display = isWatching ? 'none' : 'block';
+    }
+  });
+
+  // Animate simulated teacher cursor if visible
+  let tAngle = 0;
+  function animateTeacherCursor() {
+    const cursor = document.getElementById('teacherCursor');
+    if (cursor.style.display === 'block') {
+      tAngle += 0.05;
+      const x = window.innerWidth / 2 + Math.sin(tAngle) * 150;
+      const y = window.innerHeight / 2 + Math.cos(tAngle * 0.8) * 100;
+      cursor.style.left = x + 'px';
+      cursor.style.top = y + 'px';
+    }
+    requestAnimationFrame(animateTeacherCursor);
+  }
+  animateTeacherCursor();
 </script>
 
 </body>

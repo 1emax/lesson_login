@@ -108,7 +108,9 @@ What student sees after login:
 
 - Completed themes → green checkmark
 - Current theme → blue, expanded to show parts
-- Locked themes → grey lock (linear progression)
+- Locked themes → grey lock (linear progression) with faded UI
+- Student can request manual unlocking from the teacher via an "Unlock Request" form
+- Pending requests show a "⏳ Запит надіслано" status
 - Teacher can override and unlock manually
 
 ### 2.3 Part View (The Main Learning Screen)
@@ -119,6 +121,8 @@ This is where the student spends most time:
 ┌──────────────────────────────────────────────────────────────┐
 │  ← Back to Tkinter    Part 3: Buttons & Events    [3/5]     │
 ├──────────────────────────────────────────────────────────────┤
+│                                                              │
+│  [👁 Inna (Teacher) is watching your screen]                 │
 │                                                              │
 │  Step progress: ● ● ● ○ ○                                   │
 │                 ↑ you are here                               │
@@ -160,6 +164,7 @@ This is where the student spends most time:
 - "Hint" → reveals progressive hints (first general, then more specific)
 - "I Need Help" → sends notification to teacher with current code + step context
 - After success → confetti/animation → "Next Step" button appears
+- **Live Intervention** → if teacher starts "Watching", student sees the observation banner and an orange cursor replicating the teacher's mouse and highlights in real-time.
 
 ### 2.4 Help Request View (Student Side)
 
@@ -231,6 +236,7 @@ When teacher activates competition:
 │                                                              │
 │  🔔 Notifications (3)                                        │
 │  • Olena requested help on "CSS Flexbox" — 2 min ago        │
+│  • Petro requested unlock for Theme 6 — 1 min ago           │
 │  • Dima completed Python Theme 4 — 15 min ago               │
 │  • New registration: artem@mail.com — 1 hour ago            │
 │                                                              │
@@ -371,7 +377,7 @@ The teacher's view during an active lesson (most important screen):
 │  │  Attempts: 3    Time on step: 5 min             │          │
 │  │                                                  │          │
 │  │  [Type response...]                              │          │
-│  │  [🤖 AI Hint] [✅ Send] [👀 View her screen]     │          │
+│  │  [🤖 AI Hint] [✅ Send] [👁 Watch student]       │          │
 │  └────────────────────────────────────────────────┘          │
 │                                                              │
 │  ── Quick Actions ──                                         │
@@ -431,12 +437,13 @@ The teacher's view during an active lesson (most important screen):
   (Learning)        │  AI Gen    Live                 │
       │             │  Screen    Lesson               │
       ├──── Help ───┤    │      Dashboard             │
-      └─ Competition┘    ▼                            │
-                      Part Editor                     │
+      └─ Competition┘    ▼          ├─ Watch Student  │
+                      Part Editor   ├─ Homework       │
+                                    └─ AI Analytics   │
                                                       │
                       All screens share:              │
                       - Top nav with role-based items │
-                      - Language toggle               │
+                      - Theme & Language toggles      │
                       - Profile dropdown              │
                       └───────────────────────────────┘
 ```
@@ -447,7 +454,7 @@ The teacher's view during an active lesson (most important screen):
 
 ### 5.1 Teenager-Friendly
 
-- **Dark mode by default** (teenagers prefer it)
+- **Dark mode by default** but fully supports a one-click Light Mode toggle switch in the navigation bar.
 - **Emojis and icons** throughout (not corporate/boring)
 - **Micro-animations** on success (confetti, bouncing checkmark)
 - **Casual language** in UI ("Awesome!" not "Submission accepted")
