@@ -10,7 +10,7 @@ export class AuthService {
     // We are mocking a login by just fetching the first user of the given role.
     // If they don't exist, we seed them on the fly for prototype purposes.
 
-    let dbRole = Role.STUDENT;
+    let dbRole: Role = Role.STUDENT;
     if (role === 'teacher') dbRole = Role.TEACHER;
 
     let user = await this.prisma.user.findFirst({
