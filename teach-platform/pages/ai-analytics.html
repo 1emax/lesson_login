@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SkillForge — аналітика AI промптів та моделей.">
+  <title>SkillForge — AI Аналітика</title>
+  <script>document.documentElement.dataset.theme=localStorage.getItem("theme")||"dark"</script>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* --- AI Analytics specifics --- */
+    .analytics-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 2rem;
+    }
+
+    .chart-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .chart-card h3 {
+      font-size: 1.05rem;
+      margin-bottom: 0.25rem;
+    }
+    .chart-card .chart-subtitle {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 1.25rem;
+    }
+
+    /* Simulated chart area */
+    .chart-area {
+      position: relative;
+      height: 240px;
+      background: rgba(6, 9, 15, 0.3);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      padding: 1rem 1rem 2rem 2.5rem;
+    }
+
+    /* Y axis labels */
+    .chart-y-axis {
+      position: absolute;
+      left: 0;
+      top: 1rem;
+      bottom: 2rem;
+      width: 2.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-right: 0.5rem;
+      font-size: 0.65rem;
+      color: var(--text-dim);
+    }
+
+    /* X axis labels */
+    .chart-x-axis {
+      position: absolute;
+      bottom: 0;
+      left: 2.5rem;
+      right: 1rem;
+      height: 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.65rem;
+      color: var(--text-dim);
+    }
+
+    /* Grid lines */
+    .chart-grid {
+      position: absolute;
+      top: 1rem;
+      left: 2.5rem;
+      right: 1rem;
+      bottom: 2rem;
+    }
+    .chart-grid-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* Line chart (SVG) */
+    .chart-svg {
+      position: absolute;
+      top: 1rem;
+      left: 2.5rem;
+      right: 1rem;
+      bottom: 2rem;
+    }
+
+    /* Bar chart */
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 1rem;
+      height: 180px;
+      padding: 0 1rem;
+    }
+    .bar-group {
+      display: flex;
+      gap: 4px;
+      align-items: flex-end;
+      flex: 1;
+      justify-content: center;
+    }
+    .bar {
+      width: 24px;
+      border-radius: 4px 4px 0 0;
+      transition: height 0.5s ease, opacity 0.3s ease;
+      position: relative;
+      cursor: pointer;
+    }
+    .bar:hover { opacity: 0.8; }
+    .bar--v1 { background: linear-gradient(to top, #6366f1, #818cf8); }
+    .bar--v2 { background: linear-gradient(to top, #22c55e, #34d399); }
+    .bar--v3 { background: linear-gradient(to top, #f59e0b, #fbbf24); }
+
+    .bar-label {
+      text-align: center;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+    }
+
+    /* Legend */
+    .chart-legend {
+      display: flex;
+      gap: 1.25rem;
+      margin-top: 1rem;
+      font-size: 0.8rem;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      color: var(--text-secondary);
+    }
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    /* Version comparison table */
+    .version-table {
+      width: 100%;
+    }
+    .version-table th {
+      text-align: left;
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      padding: 0.6rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .version-table td {
+      padding: 0.75rem;
+      font-size: 0.85rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .version-table tr:hover td { background: rgba(148,163,184,0.03); }
+
+    .trend-up { color: var(--success); }
+    .trend-down { color: var(--error); }
+    .trend-same { color: var(--text-muted); }
+
+    /* Quality score badge */
+    .quality-score {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: var(--radius-full);
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .quality-high { background: var(--success-dim); color: var(--success); }
+    .quality-medium { background: var(--warning-dim); color: var(--warning); }
+    .quality-low { background: var(--error-dim); color: var(--error); }
+
+    /* Prompt version card */
+    .prompt-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      margin-bottom: 0.75rem;
+      transition: all var(--transition);
+    }
+    .prompt-card:hover { border-color: var(--border-hover); }
+    .prompt-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+    .prompt-id {
+      background: var(--accent-dim);
+      color: var(--accent-bright);
+      padding: 0.15rem 0.5rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Annotation marker */
+    .annotation {
+      position: absolute;
+      width: 2px;
+      background: var(--warning);
+      top: 0;
+      bottom: 0;
+      opacity: 0.6;
+    }
+    .annotation::after {
+      content: attr(data-label);
+      position: absolute;
+      top: -4px;
+      left: 6px;
+      background: var(--warning-dim);
+      color: var(--warning);
+      font-size: 0.6rem;
+      padding: 0.1rem 0.35rem;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    /* Simulated line chart with CSS */
+    .line-chart {
+      position: relative;
+      height: 180px;
+      margin: 0 2.5rem 2rem;
+    }
+    .line-point {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 2;
+      cursor: pointer;
+    }
+    .line-point::after {
+      content: attr(data-value);
+      position: absolute;
+      bottom: calc(100% + 4px);
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity var(--transition);
+    }
+    .line-point:hover::after { opacity: 1; }
+
+    .filter-row {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 768px) {
+      .analytics-header { flex-direction: column; gap: 1rem; }
+      .filter-row { flex-direction: column; align-items: stretch; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- === TOP BAR === -->
+<nav class="topbar">
+  <div class="topbar-content">
+    <div class="flex items-center gap-md">
+      <a href="teacher-dashboard.html" class="btn btn-ghost btn-sm">← Назад</a>
+      <div class="logo">🎯 SkillForge</div>
+    </div>
+    <div class="topbar-nav">
+      <a class="nav-link" href="teacher-dashboard.html">Головна</a>
+      <a class="nav-link" href="#">Курси</a>
+      <a class="nav-link active" href="#">AI Аналітика</a>
+    </div>
+    <div class="topbar-right">
+      <button class="theme-toggle" onclick="toggleTheme()" aria-label="Змінити тему"><span class="theme-icon">🌙</span></button>
+      <div class="dropdown" id="profileDropdown">
+        <button class="dropdown-trigger" onclick="toggleDropdown('profileDropdown')">
+          <div class="avatar avatar-sm" style="background: linear-gradient(135deg, #ec4899, #a855f7);">ІВ</div>
+          <span>Інна</span>
+          <span style="font-size:0.7rem">▾</span>
+        </button>
+        <div class="dropdown-menu">
+          <button class="dropdown-item">👤 Профіль</button>
+          <button class="dropdown-item">⚙️ Налаштування</button>
+          <div class="dropdown-separator"></div>
+          <button class="dropdown-item">🚪 Вийти</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- === MAIN CONTENT === -->
+<main class="page-content">
+  <div class="container-wide">
+
+    <div class="analytics-header animate-fadeIn">
+      <div>
+        <h1>📊 AI Аналітика</h1>
+        <p class="text-secondary">Порівняння prompt версій та моделей</p>
+      </div>
+      <div class="filter-row">
+        <select style="max-width: 200px;">
+          <option>Python — Група А</option>
+          <option>Web — Група Б</option>
+          <option>Python — Індивідуальний (Петро)</option>
+          <option>Всі групи</option>
+        </select>
+        <select style="max-width: 180px;">
+          <option>Останній місяць</option>
+          <option>Останній тиждень</option>
+          <option>Останні 3 місяці</option>
+          <option>Весь час</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Chart 1: Progress over time by prompt version -->
+    <div class="chart-card animate-slideUp">
+      <h3>📈 Прогрес групи по урокам</h3>
+      <p class="chart-subtitle">Середня прохідність учнів • лінії розділені за версією prompt</p>
+
+      <div class="chart-area">
+        <div class="chart-y-axis">
+          <span>100%</span>
+          <span>75%</span>
+          <span>50%</span>
+          <span>25%</span>
+          <span>0%</span>
+        </div>
+        <div class="chart-x-axis">
+          <span>Ур.1</span><span>Ур.2</span><span>Ур.3</span><span>Ур.4</span><span>Ур.5</span><span>Ур.6</span><span>Ур.7</span><span>Ур.8</span>
+        </div>
+        <div class="chart-grid">
+          <div class="chart-grid-line" style="top: 0%"></div>
+          <div class="chart-grid-line" style="top: 25%"></div>
+          <div class="chart-grid-line" style="top: 50%"></div>
+          <div class="chart-grid-line" style="top: 75%"></div>
+          <div class="chart-grid-line" style="top: 100%"></div>
+
+          <!-- Annotation: prompt version change -->
+          <div class="annotation" style="left: 50%;" data-label="→ Prompt v2"></div>
+          <div class="annotation" style="left: 75%;" data-label="→ Flash 2.5"></div>
+        </div>
+
+        <!-- SVG line chart simulation -->
+        <svg class="chart-svg" viewBox="0 0 100 100" preserveAspectRatio="none" style="width:100%;height:100%;">
+          <!-- v1 line (lessons 1-4) -->
+          <polyline points="6,55 18,48 31,52 43,40" fill="none" stroke="#818cf8" stroke-width="0.8" opacity="0.8"/>
+          <!-- v2 line (lessons 4-6) -->
+          <polyline points="43,40 56,30 68,25" fill="none" stroke="#34d399" stroke-width="0.8" opacity="0.8"/>
+          <!-- v2 + new model (lessons 6-8) -->
+          <polyline points="68,25 81,22 93,18" fill="none" stroke="#fbbf24" stroke-width="0.8" opacity="0.8"/>
+
+          <!-- Data points -->
+          <circle cx="6" cy="55" r="1.5" fill="#818cf8"/>
+          <circle cx="18" cy="48" r="1.5" fill="#818cf8"/>
+          <circle cx="31" cy="52" r="1.5" fill="#818cf8"/>
+          <circle cx="43" cy="40" r="1.5" fill="#818cf8"/>
+          <circle cx="56" cy="30" r="1.5" fill="#34d399"/>
+          <circle cx="68" cy="25" r="1.5" fill="#34d399"/>
+          <circle cx="81" cy="22" r="1.5" fill="#fbbf24"/>
+          <circle cx="93" cy="18" r="1.5" fill="#fbbf24"/>
+        </svg>
+      </div>
+
+      <div class="chart-legend">
+        <div class="legend-item"><div class="legend-dot" style="background: #818cf8;"></div> Prompt v1 + Flash 2.0</div>
+        <div class="legend-item"><div class="legend-dot" style="background: #34d399;"></div> Prompt v2 + Flash 2.0</div>
+        <div class="legend-item"><div class="legend-dot" style="background: #fbbf24;"></div> Prompt v2 + Flash 2.5</div>
+      </div>
+
+      <div class="banner banner-info mt-md" style="font-size: 0.8rem;">
+        <span>💡</span>
+        <span>Після переходу на Prompt v2 (урок 4), прохідність зросла з 60% до 75%. Перехід на Flash 2.5 (урок 6) дав ще +7%.</span>
+      </div>
+    </div>
+
+    <!-- Chart 2: Prompt version comparison (bar chart) -->
+    <div class="chart-card animate-slideUp stagger-2">
+      <h3>📊 Порівняння prompt версій для P-02 "Генерація частини"</h3>
+      <p class="chart-subtitle">Середні показники по всіх згенерованих частинах</p>
+
+      <div class="grid-2" style="gap: 1.5rem;">
+        <!-- Bar chart: Pass Rate -->
+        <div>
+          <p class="text-xs text-muted font-semibold mb-sm text-center">Прохідність (%)</p>
+          <div class="bar-chart">
+            <div style="text-align: center;">
+              <div class="bar bar--v1" style="height: 68%;"></div>
+              <div class="bar-label">v1</div>
+            </div>
+            <div style="text-align: center;">
+              <div class="bar bar--v2" style="height: 79%;"></div>
+              <div class="bar-label">v2</div>
+            </div>
+            <div style="text-align: center;">
+              <div class="bar bar--v3" style="height: 85%;"></div>
+              <div class="bar-label">v3</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bar chart: Avg Attempts -->
+        <div>
+          <p class="text-xs text-muted font-semibold mb-sm text-center">Середня кількість спроб</p>
+          <div class="bar-chart">
+            <div style="text-align: center;">
+              <div class="bar bar--v1" style="height: 80%;"></div>
+              <div class="bar-label">v1 (3.2)</div>
+            </div>
+            <div style="text-align: center;">
+              <div class="bar bar--v2" style="height: 55%;"></div>
+              <div class="bar-label">v2 (2.1)</div>
+            </div>
+            <div style="text-align: center;">
+              <div class="bar bar--v3" style="height: 42%;"></div>
+              <div class="bar-label">v3 (1.7)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-legend mt-md">
+        <div class="legend-item"><div class="legend-dot" style="background: #818cf8;"></div> v1 — Flash 2.0 (12 частин)</div>
+        <div class="legend-item"><div class="legend-dot" style="background: #34d399;"></div> v2 — Flash 2.0 (8 частин)</div>
+        <div class="legend-item"><div class="legend-dot" style="background: #fbbf24;"></div> v3 — Flash 2.5 (5 частин)</div>
+      </div>
+    </div>
+
+    <!-- Table: Detailed version comparison -->
+    <div class="chart-card animate-slideUp stagger-3">
+      <h3>📋 Детальне порівняння prompt версій</h3>
+      <p class="chart-subtitle">P-02 "Генерація частини" — всі версії</p>
+
+      <div style="overflow-x: auto;">
+        <table class="version-table">
+          <thead>
+            <tr>
+              <th>Версія</th>
+              <th>Модель</th>
+              <th>Частин</th>
+              <th>Прохідність</th>
+              <th>Спроби</th>
+              <th>Час</th>
+              <th>Допомога</th>
+              <th>Якість</th>
+              <th>Тренд</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge badge-accent" style="font-size:0.7rem;">v1</span></td>
+              <td class="text-muted text-sm">Flash 2.0</td>
+              <td>12</td>
+              <td>68%</td>
+              <td>3.2</td>
+              <td>11 хв</td>
+              <td>24%</td>
+              <td><span class="quality-score quality-medium">⭐ 62</span></td>
+              <td class="text-muted">—</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-success" style="font-size:0.7rem;">v2</span></td>
+              <td class="text-muted text-sm">Flash 2.0</td>
+              <td>8</td>
+              <td>79%</td>
+              <td>2.1</td>
+              <td>8 хв</td>
+              <td>15%</td>
+              <td><span class="quality-score quality-high">⭐ 79</span></td>
+              <td class="trend-up">↑ +17</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-warning" style="font-size:0.7rem;">v3</span></td>
+              <td class="text-muted text-sm">Flash 2.5</td>
+              <td>5</td>
+              <td>85%</td>
+              <td>1.7</td>
+              <td>7 хв</td>
+              <td>8%</td>
+              <td><span class="quality-score quality-high">⭐ 87</span></td>
+              <td class="trend-up">↑ +8</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-warning" style="font-size:0.7rem;">v3</span></td>
+              <td class="text-muted text-sm">Pro 2.5</td>
+              <td>3</td>
+              <td>82%</td>
+              <td>1.9</td>
+              <td>8 хв</td>
+              <td>10%</td>
+              <td><span class="quality-score quality-high">⭐ 83</span></td>
+              <td class="trend-down">↓ -4</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="banner banner-info mt-md" style="font-size: 0.8rem;">
+        <span>💡</span>
+        <span>Flash 2.5 з prompt v3 дає найкращу якість (87). Pro 2.5 дорожчий але не кращий для цього prompt — можливо, prompt потребує адаптації для Pro.</span>
+      </div>
+    </div>
+
+    <!-- Cross-group comparison -->
+    <div class="chart-card animate-slideUp stagger-4">
+      <h3>🔀 Порівняння між групами</h3>
+      <p class="chart-subtitle">Та сама тема "Об'єкти" — різні prompt версії для різних груп</p>
+
+      <div class="grid-2" style="gap: 1.5rem;">
+        <div class="card" style="padding: 1.25rem;">
+          <div class="flex-between mb-sm">
+            <span class="font-semibold text-sm">🐍 Група А</span>
+            <span class="badge badge-accent" style="font-size:0.65rem;">Prompt v2</span>
+          </div>
+          <div class="flex-col gap-xs text-sm">
+            <div class="flex-between"><span class="text-muted">Прохідність:</span> <span class="font-semibold">74%</span></div>
+            <div class="flex-between"><span class="text-muted">Спроби:</span> <span>2.4</span></div>
+            <div class="flex-between"><span class="text-muted">Час:</span> <span>9 хв</span></div>
+            <div class="flex-between"><span class="text-muted">Допомога:</span> <span>18%</span></div>
+          </div>
+          <div class="mt-sm">
+            <span class="quality-score quality-medium">⭐ 73</span>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 1.25rem; border-color: rgba(52,211,153,0.3);">
+          <div class="flex-between mb-sm">
+            <span class="font-semibold text-sm">🌐 Група Б</span>
+            <span class="badge badge-success" style="font-size:0.65rem;">Prompt v3</span>
+          </div>
+          <div class="flex-col gap-xs text-sm">
+            <div class="flex-between"><span class="text-muted">Прохідність:</span> <span class="font-semibold text-success">82%</span></div>
+            <div class="flex-between"><span class="text-muted">Спроби:</span> <span>1.8</span></div>
+            <div class="flex-between"><span class="text-muted">Час:</span> <span>7 хв</span></div>
+            <div class="flex-between"><span class="text-muted">Допомога:</span> <span>10%</span></div>
+          </div>
+          <div class="mt-sm">
+            <span class="quality-score quality-high">⭐ 84</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-md text-sm text-secondary">
+        <strong class="text-bright">Висновок:</strong> Prompt v3 показує кращі результати (+11% прохідність, -37% запитів допомоги). Рекомендовано перевести Групу А на v3.
+      </div>
+    </div>
+
+    <!-- Prompt Templates List -->
+    <div class="chart-card animate-slideUp stagger-5">
+      <div class="flex-between mb-lg">
+        <div>
+          <h3>🤖 Prompt Шаблони</h3>
+          <p class="chart-subtitle">Всі промпти платформи та їх версії</p>
+        </div>
+        <button class="btn btn-secondary btn-sm">+ Новий prompt</button>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-card-header">
+          <div class="flex items-center gap-sm">
+            <span class="prompt-id">P-01</span>
+            <div>
+              <span class="font-semibold text-sm">План теми</span>
+              <span class="badge badge-muted" style="font-size:0.6rem; margin-left: 0.5rem;">content</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-sm">
+            <span class="quality-score quality-high">⭐ 81</span>
+            <span class="badge badge-accent" style="font-size:0.65rem;">v2 active</span>
+            <button class="btn btn-ghost btn-sm">Редагувати →</button>
+          </div>
+        </div>
+        <div class="flex gap-lg text-xs text-muted">
+          <span>Модель: Flash 2.5</span>
+          <span>Використань: 14</span>
+          <span>Останнє: 2 дні тому</span>
+        </div>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-card-header">
+          <div class="flex items-center gap-sm">
+            <span class="prompt-id">P-02</span>
+            <div>
+              <span class="font-semibold text-sm">Генерація частини</span>
+              <span class="badge badge-muted" style="font-size:0.6rem; margin-left: 0.5rem;">content</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-sm">
+            <span class="quality-score quality-high">⭐ 87</span>
+            <span class="badge badge-success" style="font-size:0.65rem;">v3 active</span>
+            <button class="btn btn-ghost btn-sm">Редагувати →</button>
+          </div>
+        </div>
+        <div class="flex gap-lg text-xs text-muted">
+          <span>Модель: Flash 2.5</span>
+          <span>Використань: 28</span>
+          <span>Останнє: вчора</span>
+        </div>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-card-header">
+          <div class="flex items-center gap-sm">
+            <span class="prompt-id">P-07</span>
+            <div>
+              <span class="font-semibold text-sm">Групове домашнє завдання</span>
+              <span class="badge badge-muted" style="font-size:0.6rem; margin-left: 0.5rem;">homework</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-sm">
+            <span class="quality-score quality-medium">⭐ 74</span>
+            <span class="badge badge-accent" style="font-size:0.65rem;">v2 active</span>
+            <button class="btn btn-ghost btn-sm">Редагувати →</button>
+          </div>
+        </div>
+        <div class="flex gap-lg text-xs text-muted">
+          <span>Модель: Flash 2.5</span>
+          <span>Використань: 8</span>
+          <span>Останнє: сьогодні</span>
+        </div>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-card-header">
+          <div class="flex items-center gap-sm">
+            <span class="prompt-id">P-10</span>
+            <div>
+              <span class="font-semibold text-sm">Пояснення помилок</span>
+              <span class="badge badge-muted" style="font-size:0.6rem; margin-left: 0.5rem;">lesson</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-sm">
+            <span class="quality-score quality-high">⭐ 91</span>
+            <span class="badge badge-accent" style="font-size:0.65rem;">v1 active</span>
+            <button class="btn btn-ghost btn-sm">Редагувати →</button>
+          </div>
+        </div>
+        <div class="flex gap-lg text-xs text-muted">
+          <span>Модель: Flash 2.5</span>
+          <span>Використань: 156</span>
+          <span>Останнє: сьогодні</span>
+        </div>
+      </div>
+
+      <div class="prompt-card">
+        <div class="prompt-card-header">
+          <div class="flex items-center gap-sm">
+            <span class="prompt-id">P-13</span>
+            <div>
+              <span class="font-semibold text-sm">Підсумок уроку</span>
+              <span class="badge badge-muted" style="font-size:0.6rem; margin-left: 0.5rem;">lesson</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-sm">
+            <span class="quality-score quality-medium">⭐ 68</span>
+            <span class="badge badge-warning" style="font-size:0.65rem;">v1 — потребує покращення</span>
+            <button class="btn btn-ghost btn-sm">Редагувати →</button>
+          </div>
+        </div>
+        <div class="flex gap-lg text-xs text-muted">
+          <span>Модель: Flash 2.0</span>
+          <span>Використань: 5</span>
+          <span>Останнє: вчора</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<script>
+  function toggleDropdown(dropdownId) {
+    const dd = document.getElementById(dropdownId);
+    const menu = dd.querySelector('.dropdown-menu');
+    menu.classList.toggle('open');
+  }
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('.dropdown-menu.open').forEach(menu => {
+      if (!menu.closest('.dropdown').contains(e.target)) menu.classList.remove('open');
+    });
+  });
+</script>
+
+</body>
+</html>

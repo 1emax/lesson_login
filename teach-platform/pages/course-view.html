@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SkillForge — перегляд курсу та частин.">
+  <title>SkillForge — Python: Об'єкти</title>
+  <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'</script>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .course-header-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 2rem;
+      display: flex;
+      gap: 1.5rem;
+      align-items: center;
+      margin-bottom: 2rem;
+    }
+    .course-header-icon {
+      font-size: 3rem;
+      width: 80px;
+      height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--accent-dim);
+      border-radius: var(--radius-lg);
+      flex-shrink: 0;
+    }
+    .course-header-info h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+    .course-header-info p { color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.75rem; }
+    .course-progress-big {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .course-progress-big .progress { flex: 1; max-width: 300px; height: 8px; }
+    .course-progress-big span { font-weight: 700; color: var(--accent-bright); }
+
+    .unlock-dialog-content {
+      text-align: center;
+      padding: 1rem 0;
+    }
+    .unlock-dialog-content .lock-icon {
+      font-size: 3rem;
+      display: block;
+      margin-bottom: 1rem;
+    }
+
+    @media (max-width: 768px) {
+      .course-header-card { flex-direction: column; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- === TOP BAR === -->
+<nav class="topbar">
+  <div class="topbar-content">
+    <div class="flex items-center gap-md">
+      <a href="student-home.html" class="btn btn-ghost btn-sm">← Мої курси</a>
+      <div class="logo">🎯 SkillForge</div>
+    </div>
+    <div class="topbar-right">
+      <button class="theme-toggle" onclick="toggleTheme()" aria-label="Змінити тему"><span class="theme-icon">🌙</span></button>
+      <div class="lang-toggle">
+        <button class="active">UA</button>
+        <button>RU</button>
+      </div>
+      <div class="dropdown" id="profileDropdown">
+        <button class="dropdown-trigger" onclick="toggleDropdown('profileDropdown')">
+          <div class="avatar avatar-sm">МК</div>
+          <span>Маша</span>
+          <span style="font-size:0.7rem">▾</span>
+        </button>
+        <div class="dropdown-menu">
+          <button class="dropdown-item">👤 Профіль</button>
+          <button class="dropdown-item">⚙️ Налаштування</button>
+          <div class="dropdown-separator"></div>
+          <button class="dropdown-item" onclick="window.location.href='login.html'">🚪 Вийти</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- === MAIN CONTENT === -->
+<main class="page-content">
+  <div class="container" style="max-width: 720px;">
+
+    <!-- Course header -->
+    <div class="course-header-card animate-fadeIn">
+      <div class="course-header-icon">🐍</div>
+      <div class="course-header-info">
+        <h1>Python</h1>
+        <p>18 з 25 частин завершено</p>
+        <div class="course-progress-big">
+          <div class="progress">
+            <div class="progress-bar" style="width: 72%"></div>
+          </div>
+          <span>72%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- THEME 1: Variables (completed) -->
+    <div class="course-theme-section animate-slideUp">
+      <div class="theme-header">
+        <h3>✅ Тема 1: Змінні</h3>
+        <span class="badge badge-success">Завершено</span>
+      </div>
+      <div class="parts-list">
+        <div class="part-item part-item--completed">
+          <div class="part-status-icon part-status-icon--completed">✅</div>
+          <div class="part-info">
+            <div class="part-title">Частина 1: Що таке змінна</div>
+            <div class="part-subtitle">Зберігання даних у пам'яті</div>
+          </div>
+        </div>
+        <div class="parts-connector"></div>
+        <div class="part-item part-item--completed">
+          <div class="part-status-icon part-status-icon--completed">✅</div>
+          <div class="part-info">
+            <div class="part-title">Частина 2: let, const, var</div>
+            <div class="part-subtitle">Різниця між способами оголошення</div>
+          </div>
+        </div>
+        <div class="parts-connector"></div>
+        <div class="part-item part-item--completed">
+          <div class="part-status-icon part-status-icon--completed">✅</div>
+          <div class="part-info">
+            <div class="part-title">Частина 3: Типи даних</div>
+            <div class="part-subtitle">Рядки, числа, булеві значення</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- THEME 2: Functions (completed) -->
+    <div class="course-theme-section animate-slideUp stagger-1">
+      <div class="theme-header">
+        <h3>✅ Тема 2: Функції</h3>
+        <span class="badge badge-success">Завершено</span>
+      </div>
+      <div class="parts-list">
+        <div class="part-item part-item--completed">
+          <div class="part-status-icon part-status-icon--completed">✅</div>
+          <div class="part-info">
+            <div class="part-title">Частина 1: Що таке функція</div>
+            <div class="part-subtitle">Створення та виклик функцій</div>
+          </div>
+        </div>
+        <div class="parts-connector"></div>
+        <div class="part-item part-item--completed">
+          <div class="part-status-icon part-status-icon--completed">✅</div>
+          <div class="part-info">
+            <div class="part-title">Частина 2: Параметри</div>
+            <div class="part-subtitle">Передача значень у функцію</div>
+          </div>
+        </div>
+        <div class="parts-connector"></div>
+        <div class="part-item part-item--completed">
+          <div class="part-status-icon part-status-icon--completed">✅</div>
+          <div class="part-info">
+            <div class="part-title">Частина 3: Повернення значень</div>
+            <div class="part-subtitle">return і використання результату</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- THEME 3: Objects (current, partially completed) -->
+    <div class="course-theme-section animate-slideUp stagger-2">
+      <div class="theme-header">
+        <h3>📖 Тема 3: Об'єкти</h3>
+        <span class="badge badge-accent">Поточна</span>
+      </div>
+      <div class="parts-list">
+        <!-- Completed -->
+        <div class="part-item part-item--completed">
+          <div class="part-status-icon part-status-icon--completed">✅</div>
+          <div class="part-info">
+            <div class="part-title">Частина 1: Що таке об'єкт</div>
+            <div class="part-subtitle">Структура та призначення</div>
+          </div>
+        </div>
+        <div class="parts-connector"></div>
+
+        <!-- Current (in progress) -->
+        <a href="learning-screen.html" class="part-item part-item--current part-item--unlocked" style="text-decoration:none;">
+          <div class="part-status-icon part-status-icon--unlocked">📝</div>
+          <div class="part-info">
+            <div class="part-title">Частина 2: Створення об'єктів</div>
+            <div class="part-subtitle">Крок 3 з 7 • Продовжити →</div>
+          </div>
+          <div class="progress" style="width: 60px;">
+            <div class="progress-bar" style="width: 43%"></div>
+          </div>
+        </a>
+        <div class="parts-connector"></div>
+
+        <!-- Locked -->
+        <div class="part-item part-item--locked">
+          <div class="part-status-icon part-status-icon--locked">🔒</div>
+          <div class="part-info">
+            <div class="part-title">Частина 3: Зміна полів</div>
+            <div class="part-subtitle">Завершіть Частину 2</div>
+          </div>
+        </div>
+        <div class="parts-connector"></div>
+
+        <!-- Locked -->
+        <div class="part-item part-item--locked">
+          <div class="part-status-icon part-status-icon--locked">🔒</div>
+          <div class="part-info">
+            <div class="part-title">Частина 4: Методи об'єкта</div>
+            <div class="part-subtitle">Завершіть Частину 3</div>
+          </div>
+        </div>
+        <div class="parts-connector"></div>
+
+        <!-- Locked but student requested unlock -->
+        <div class="part-item part-item--pending-unlock" style="pointer-events: auto;">
+          <div class="part-status-icon part-status-icon--pending">⏳</div>
+          <div class="part-info">
+            <div class="part-title">Частина 5: Масив об'єктів</div>
+            <div class="part-subtitle">
+              <span class="unlock-pending-badge">⏳ Запит надіслано</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- THEME 4: Loops (locked) -->
+    <div class="course-theme-section animate-slideUp stagger-3">
+      <div class="theme-header">
+        <h3>🔒 Тема 4: Цикли</h3>
+        <span class="badge badge-muted">Заблоковано</span>
+      </div>
+      <div class="parts-list">
+        <div class="part-item part-item--locked">
+          <div class="part-status-icon part-status-icon--locked">🔒</div>
+          <div class="part-info">
+            <div class="part-title">Частина 1: Цикл for</div>
+            <div class="part-subtitle">Завершіть тему "Об'єкти"</div>
+          </div>
+          <button class="unlock-request-btn" onclick="document.getElementById('unlockDialog').showModal()" style="pointer-events: auto;">
+            🔓 Запросити
+          </button>
+        </div>
+        <div class="parts-connector"></div>
+        <div class="part-item part-item--locked">
+          <div class="part-status-icon part-status-icon--locked">🔒</div>
+          <div class="part-info">
+            <div class="part-title">Частина 2: Цикл while</div>
+            <div class="part-subtitle">Завершіть Частину 1</div>
+          </div>
+        </div>
+        <div class="parts-connector"></div>
+        <div class="part-item part-item--locked">
+          <div class="part-status-icon part-status-icon--locked">🔒</div>
+          <div class="part-info">
+            <div class="part-title">Частина 3: Цикли та масиви</div>
+            <div class="part-subtitle">Завершіть Частину 2</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- THEME 5: Tkinter (locked) -->
+    <div class="course-theme-section animate-slideUp stagger-4">
+      <div class="theme-header">
+        <h3>🔒 Тема 5: Додатки з Tkinter</h3>
+        <span class="badge badge-muted">Заблоковано</span>
+      </div>
+      <div class="parts-list">
+        <div class="part-item part-item--locked">
+          <div class="part-status-icon part-status-icon--locked">🔒</div>
+          <div class="part-info">
+            <div class="part-title">Частина 1: Перше вікно</div>
+            <div class="part-subtitle">Завершіть тему "Цикли"</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- Unlock Request Dialog -->
+<dialog id="unlockDialog">
+  <div class="dialog-header">
+    <div class="unlock-dialog-content">
+      <span class="lock-icon">🔓</span>
+      <h3>Запросити розблокування</h3>
+      <p class="text-secondary text-sm">Частина 1: Цикл for</p>
+    </div>
+  </div>
+  <div>
+    <div class="form-group">
+      <label class="form-label">Чому хочете пропустити? (необов'язково)</label>
+      <textarea placeholder="Наприклад: 'Я вже знаю цикли з іншого курсу'" rows="3"></textarea>
+    </div>
+    <div class="banner banner-info" style="font-size: 0.8rem;">
+      <span>💡</span>
+      <span>Вчитель отримає ваш запит і вирішить. Зазвичай відповідь приходить протягом дня.</span>
+    </div>
+  </div>
+  <div class="dialog-footer">
+    <button class="btn btn-ghost" onclick="document.getElementById('unlockDialog').close()">Скасувати</button>
+    <button class="btn btn-primary" onclick="submitUnlock()">Надіслати запит</button>
+  </div>
+</dialog>
+
+<script>
+  function toggleDropdown(dropdownId) {
+    const dd = document.getElementById(dropdownId);
+    dd.querySelector('.dropdown-menu').classList.toggle('open');
+  }
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('.dropdown-menu.open').forEach(menu => {
+      if (!menu.closest('.dropdown').contains(e.target)) menu.classList.remove('open');
+    });
+  });
+
+  function submitUnlock() {
+    document.getElementById('unlockDialog').close();
+    // Show confirmation
+    const btn = document.querySelector('.unlock-request-btn');
+    if (btn) {
+      btn.innerHTML = '⏳ Запит надіслано';
+      btn.disabled = true;
+      btn.style.opacity = '0.7';
+    }
+  }
+
+  // Theme toggle
+  function toggleTheme() {
+    const html = document.documentElement;
+    const next = html.dataset.theme === 'dark' ? 'light' : 'dark';
+    html.dataset.theme = next;
+    localStorage.setItem('theme', next);
+    updateThemeIcons();
+  }
+  function updateThemeIcons() {
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    document.querySelectorAll('.theme-icon').forEach(el => el.textContent = isDark ? '🌙' : '☀️');
+  }
+  updateThemeIcons();
+
+  // Language toggle
+  document.querySelectorAll('.lang-toggle').forEach(toggle => {
+    toggle.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        toggle.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+  });
+</script>
+
+</body>
+</html>

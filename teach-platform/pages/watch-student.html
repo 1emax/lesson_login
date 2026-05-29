@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SkillForge — перегляд екрану учня в реальному часі.">
+  <title>SkillForge — Перегляд: Петро</title>
+  <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'</script>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* --- Watch Student specifics --- */
+    .watch-topbar {
+      background: rgba(6, 9, 15, 0.95);
+    }
+    .watch-topbar .topbar-content {
+      gap: 1rem;
+    }
+
+    .watch-info {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .watch-info .watching-live {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      color: #f97316;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .watch-info .watching-live .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f97316;
+      animation: pulse-dot 1.5s ease-in-out infinite;
+    }
+
+    .watch-stats {
+      display: flex;
+      gap: 1.25rem;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+    .watch-stats span {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    /* Mirror view container */
+    .mirror-container {
+      position: relative;
+      padding: calc(var(--topbar-height) + 1rem) 1.5rem 5rem;
+      min-height: calc(100vh - var(--topbar-height));
+      cursor: none; /* Hide default cursor in mirror view */
+    }
+
+    /* Simulated student's learning screen (reconstruction) */
+    .mirror-panel {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      border: 2px solid rgba(249, 115, 22, 0.15);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      background: var(--bg-primary);
+      box-shadow: 0 0 40px rgba(249, 115, 22, 0.05);
+    }
+
+    .mirror-content {
+      padding: 1.5rem;
+      border-right: 1px solid var(--border);
+    }
+    .mirror-practice {
+      padding: 1.5rem;
+    }
+
+    /* Student cursor (shown to teacher) */
+    .student-cursor {
+      position: absolute;
+      pointer-events: none;
+      z-index: 100;
+      transition: left 0.1s linear, top 0.1s linear;
+    }
+    .student-cursor-arrow {
+      width: 0;
+      height: 0;
+      border-left: 8px solid #60a5fa;
+      border-top: 5px solid transparent;
+      border-bottom: 5px solid transparent;
+      transform: rotate(-45deg);
+    }
+    .student-cursor-label {
+      position: absolute;
+      top: 12px;
+      left: 10px;
+      background: #60a5fa;
+      color: #fff;
+      font-size: 0.6rem;
+      font-weight: 700;
+      padding: 0.1rem 0.4rem;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    /* Teacher's own cursor in mirror mode */
+    .teacher-pointer {
+      position: fixed;
+      pointer-events: none;
+      z-index: 10001;
+    }
+    .teacher-pointer-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #f97316;
+      border: 3px solid #fff;
+      box-shadow: 0 2px 12px rgba(249, 115, 22, 0.5);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+    .teacher-pointer-label {
+      position: absolute;
+      top: 26px;
+      left: 10px;
+      background: #f97316;
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 0.15rem 0.5rem;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+    }
+    .teacher-pointer-hint {
+      position: absolute;
+      top: 44px;
+      left: 10px;
+      font-size: 0.6rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* Mirror step nav */
+    .mirror-step-nav {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+      padding: 0.75rem;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    }
+
+    /* Quick message bar at bottom */
+    .quick-message-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(6, 9, 15, 0.95);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 0.75rem 1.5rem;
+      z-index: 200;
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+    }
+    .quick-message-bar input {
+      flex: 1;
+      height: 40px;
+    }
+
+    /* Connection status */
+    .connection-status {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.7rem;
+      color: var(--success);
+    }
+    .connection-status .conn-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--success);
+    }
+
+    /* Selection mode indicator */
+    .select-mode-indicator {
+      position: fixed;
+      bottom: 60px;
+      right: 1.5rem;
+      background: rgba(249, 115, 22, 0.15);
+      border: 1px solid rgba(249, 115, 22, 0.3);
+      border-radius: var(--radius-md);
+      padding: 0.5rem 0.75rem;
+      font-size: 0.75rem;
+      color: #f97316;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    @media (max-width: 900px) {
+      .mirror-panel { grid-template-columns: 1fr; }
+      .mirror-content { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- === TOP BAR === -->
+<nav class="topbar watch-topbar">
+  <div class="topbar-content">
+    <div class="watch-info">
+      <a href="live-lesson.html" class="btn btn-ghost btn-sm">← Назад до уроку</a>
+      <div class="flex items-center gap-sm">
+        <div class="avatar avatar-sm" style="background: linear-gradient(135deg, #f87171, #ef4444);">ПК</div>
+        <span class="font-semibold">Петро</span>
+      </div>
+      <div class="watching-live">
+        <span class="live-dot"></span>
+        <span>Перегляд</span>
+      </div>
+      <div class="connection-status">
+        <span class="conn-dot"></span>
+        <span>WebSocket</span>
+      </div>
+    </div>
+
+    <div class="watch-stats">
+      <span>📍 Крок 2/7</span>
+      <span>📝 5 спроб</span>
+      <span>⏱ 18 хв</span>
+      <span class="text-error font-semibold">❌ SyntaxError</span>
+    </div>
+
+    <div class="flex items-center gap-sm">
+      <button class="theme-toggle" onclick="toggleTheme()" aria-label="Змінити тему"><span class="theme-icon">🌙</span></button>
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('annotateDialog').showModal()">✏️ Анотація</button>
+      <button class="btn btn-error btn-sm" onclick="window.location.href='live-lesson.html'">✕ Закрити</button>
+    </div>
+  </div>
+</nav>
+
+<!-- === MIRROR VIEW === -->
+<div class="mirror-container" id="mirrorContainer">
+
+  <!-- Student cursor (simulated) -->
+  <div class="student-cursor" id="studentCursor" style="left: 62%; top: 48%;">
+    <div class="student-cursor-arrow"></div>
+    <span class="student-cursor-label">Петро</span>
+  </div>
+
+  <!-- Step navigation (reconstructed) -->
+  <div class="mirror-step-nav">
+    <button class="step-dot step-dot--done" data-tooltip="Що таке об'єкт"></button>
+    <div class="step-connector step-connector--done"></div>
+    <button class="step-dot step-dot--current" data-tooltip="Створення об'єкта"></button>
+    <div class="step-connector"></div>
+    <button class="step-dot" data-tooltip="Зміна значень"></button>
+    <div class="step-connector"></div>
+    <button class="step-dot" data-tooltip="Додавання полів"></button>
+    <div class="step-connector"></div>
+    <button class="step-dot" data-tooltip="Метод об'єкта"></button>
+    <div class="step-connector"></div>
+    <button class="step-dot" data-tooltip="Масив об'єктів"></button>
+    <div class="step-connector"></div>
+    <button class="step-dot step-dot--locked" data-tooltip="Практика"></button>
+  </div>
+
+  <!-- Two-panel mirror of student's learning screen -->
+  <div class="mirror-panel">
+
+    <!-- LEFT: Content (what student sees) -->
+    <div class="mirror-content">
+      <div class="step-title" style="font-size: 1.15rem;">
+        📝 Створення простого об'єкта
+      </div>
+
+      <div class="explanation" style="font-size: 0.9rem;">
+        <p>
+          <strong>Об'єкт</strong> — це як <strong>коробка з підписаними відділеннями</strong>.
+          Кожне відділення має назву (ключ) і зберігає одне значення.
+        </p>
+      </div>
+
+      <div class="metaphor-card" style="font-size: 0.85rem;">
+        <span class="metaphor-icon">💡</span>
+        Уяви візитку: на ній написано ім'я, вік, місто. Об'єкт — це така «цифрова візитка» в коді.
+      </div>
+
+      <div class="mb-md">
+        <div class="code-label code-label--run">▶ Приклад</div>
+        <div class="code-block" style="font-size: 0.8rem;">
+<span class="kw">const</span> cat = {
+  <span class="prop">name</span>: <span class="str">"Барсік"</span>,
+  <span class="prop">age</span>: <span class="num">3</span>,
+  <span class="prop">color</span>: <span class="str">"рудий"</span>
+};
+        </div>
+      </div>
+
+      <div class="checkpoint-card" style="padding: 1rem;">
+        <h4 style="font-size: 0.9rem;">❓ Що виведе <code class="code-inline">cat.color</code>?</h4>
+        <div class="radio-group" style="font-size: 0.85rem;">
+          <label class="radio-option"><input type="radio" name="q" disabled> <span>cat</span></label>
+          <label class="radio-option"><input type="radio" name="q" disabled> <span>color</span></label>
+          <label class="radio-option selected"><input type="radio" name="q" checked disabled> <span>"рудий" ✅</span></label>
+          <label class="radio-option"><input type="radio" name="q" disabled> <span>помилка</span></label>
+        </div>
+        <div class="text-success text-sm mt-sm">✅ Учень відповів правильно</div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Practice (student's current code) -->
+    <div class="mirror-practice">
+      <div class="flex-between mb-sm">
+        <h3 style="font-size: 1rem;">💻 Код учня</h3>
+        <span class="badge badge-error">❌ Помилка</span>
+      </div>
+
+      <p class="text-secondary text-sm mb-sm">
+        Завдання: Створіть об'єкт <code class="code-inline">dog</code> з полями: name, age, breed
+      </p>
+
+      <!-- Student's actual code (reconstructed from WebSocket state) -->
+      <div class="code-editor">
+        <div class="code-editor-header">
+          <div class="code-editor-dots">
+            <span></span><span></span><span></span>
+          </div>
+          <span class="text-xs text-muted">script.js — код учня (read-only)</span>
+        </div>
+        <div class="code-editor-body">
+          <textarea readonly spellcheck="false" style="opacity: 0.95;">// Створіть об'єкт dog з полями:
+// name, age, breed (порода)
+
+const dog = {
+  name: "Бєлка"
+  age: 5
+  breed: "Хаскі"
+};
+
+console.log(dog.name);</textarea>
+        </div>
+      </div>
+
+      <!-- Error output -->
+      <div class="mt-md">
+        <p class="text-xs text-muted mb-sm font-medium">📤 Помилка учня:</p>
+        <div class="output-panel" style="border-color: rgba(248,113,113,0.3);">
+          <div class="output-error">
+            <strong>SyntaxError:</strong> Unexpected token ':'
+          </div>
+          <div class="text-sm mt-sm" style="color: var(--text-secondary);">
+            💡 <strong>AI пояснення:</strong> Після "Бєлка" пропущена кома. Кожне поле об'єкта (крім останнього) має закінчуватися комою.
+          </div>
+        </div>
+      </div>
+
+      <!-- Student's attempt history -->
+      <div class="mt-md">
+        <p class="text-xs text-muted mb-sm font-medium">📊 Історія спроб:</p>
+        <div class="flex-col gap-xs">
+          <div class="flex items-center gap-sm text-xs">
+            <span class="badge badge-error" style="font-size:0.6rem;">Спроба 5</span>
+            <span class="text-muted">SyntaxError — пропущена кома</span>
+            <span class="text-dim">2 хв тому</span>
+          </div>
+          <div class="flex items-center gap-sm text-xs">
+            <span class="badge badge-error" style="font-size:0.6rem;">Спроба 4</span>
+            <span class="text-muted">SyntaxError — пропущена кома</span>
+            <span class="text-dim">5 хв тому</span>
+          </div>
+          <div class="flex items-center gap-sm text-xs">
+            <span class="badge badge-error" style="font-size:0.6rem;">Спроба 3</span>
+            <span class="text-muted">ReferenceError — undefined</span>
+            <span class="text-dim">8 хв тому</span>
+          </div>
+          <div class="flex items-center gap-sm text-xs">
+            <span class="badge badge-error" style="font-size:0.6rem;">Спроба 2</span>
+            <span class="text-muted">Порожній об'єкт</span>
+            <span class="text-dim">12 хв тому</span>
+          </div>
+          <div class="flex items-center gap-sm text-xs">
+            <span class="badge badge-muted" style="font-size:0.6rem;">Спроба 1</span>
+            <span class="text-muted">Запустив без змін</span>
+            <span class="text-dim">15 хв тому</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hints revealed -->
+      <div class="mt-md">
+        <p class="text-xs text-muted mb-sm font-medium">💡 Підказки (відкриті учнем):</p>
+        <div class="hint-box" style="font-size: 0.8rem; display: block;">
+          <strong>Підказка 1 (відкрита):</strong>
+          Об'єкт створюється так: <code class="code-inline">const dog = { }</code>.
+          Всередині пишемо поля через кому.
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Selection mode indicator -->
+<div class="select-mode-indicator">
+  <span>👆</span>
+  <span>Натисніть і виділіть текст — учень побачить виділення</span>
+</div>
+
+<!-- Quick message bar -->
+<div class="quick-message-bar">
+  <span class="text-sm text-muted">💬</span>
+  <input type="text" placeholder="Написати повідомлення учню..." id="quickMessage">
+  <button class="btn btn-primary btn-sm" onclick="sendQuickMessage()">Надіслати</button>
+  <button class="btn btn-ghost btn-sm" onclick="document.getElementById('quickMessage').value='Подивись уважно на коми між полями 👀'; ">📝 Шаблон</button>
+</div>
+
+<!-- Annotate dialog -->
+<dialog id="annotateDialog">
+  <div class="dialog-header">
+    <h3>✏️ Додати анотацію</h3>
+    <p class="text-secondary text-sm">Учень побачить вашу позначку на своєму екрані</p>
+  </div>
+  <div>
+    <div class="form-group">
+      <label class="form-label">Тип</label>
+      <div class="flex gap-sm">
+        <button class="btn btn-secondary btn-sm">🔴 Помилка тут</button>
+        <button class="btn btn-secondary btn-sm">💡 Підказка</button>
+        <button class="btn btn-secondary btn-sm">👆 Зверни увагу</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Текст (необов'язково)</label>
+      <input type="text" placeholder="Тут потрібна кома!">
+    </div>
+  </div>
+  <div class="dialog-footer">
+    <button class="btn btn-ghost" onclick="document.getElementById('annotateDialog').close()">Скасувати</button>
+    <button class="btn btn-primary" onclick="document.getElementById('annotateDialog').close()">Додати</button>
+  </div>
+</dialog>
+
+<!-- Teacher's pointer (follows mouse in mirror area) -->
+<div class="teacher-pointer" id="teacherPointer" style="display: none;">
+  <div class="teacher-pointer-dot"></div>
+  <span class="teacher-pointer-label">Ви</span>
+</div>
+
+<script>
+  // Theme toggle
+  function toggleTheme() {
+    const html = document.documentElement;
+    const next = html.dataset.theme === 'dark' ? 'light' : 'dark';
+    html.dataset.theme = next;
+    localStorage.setItem('theme', next);
+    updateThemeIcons();
+  }
+  function updateThemeIcons() {
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    document.querySelectorAll('.theme-icon').forEach(el => el.textContent = isDark ? '🌙' : '☀️');
+  }
+  updateThemeIcons();
+
+  // Teacher pointer follows mouse inside mirror container
+  const mirror = document.getElementById('mirrorContainer');
+  const pointer = document.getElementById('teacherPointer');
+
+  mirror.addEventListener('mouseenter', () => {
+    pointer.style.display = 'block';
+    mirror.style.cursor = 'none';
+  });
+  mirror.addEventListener('mouseleave', () => {
+    pointer.style.display = 'none';
+    mirror.style.cursor = 'default';
+  });
+  mirror.addEventListener('mousemove', (e) => {
+    pointer.style.left = e.clientX - 12 + 'px';
+    pointer.style.top = e.clientY - 12 + 'px';
+  });
+
+  // Simulate student cursor movement
+  const studentCursor = document.getElementById('studentCursor');
+  let angle = 0;
+  function moveStudentCursor() {
+    angle += 0.02;
+    const baseX = 60;
+    const baseY = 50;
+    const x = baseX + Math.sin(angle) * 5;
+    const y = baseY + Math.cos(angle * 0.7) * 3;
+    studentCursor.style.left = x + '%';
+    studentCursor.style.top = y + '%';
+    requestAnimationFrame(moveStudentCursor);
+  }
+  moveStudentCursor();
+
+  // Quick message
+  function sendQuickMessage() {
+    const input = document.getElementById('quickMessage');
+    if (input.value.trim()) {
+      alert('Повідомлення надіслано: ' + input.value);
+      input.value = '';
+    }
+  }
+</script>
+
+</body>
+</html>

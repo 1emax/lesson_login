@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SkillForge — генерація та управління домашнім завданням.">
+  <title>SkillForge — Домашнє завдання</title>
+  <script>document.documentElement.dataset.theme=localStorage.getItem("theme")||"dark"</script>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* --- Homework Builder specifics --- */
+    .hw-layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    /* Left: Lesson context panel */
+    .lesson-context {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      position: sticky;
+      top: calc(var(--topbar-height) + 1.5rem);
+    }
+    .lesson-context h3 { font-size: 1rem; margin-bottom: 1rem; }
+
+    .context-item {
+      display: flex;
+      gap: 0.5rem;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+    .context-item:last-child { border-bottom: none; }
+    .context-label { color: var(--text-muted); min-width: 90px; flex-shrink: 0; }
+    .context-value { color: var(--text); }
+
+    .struggling-list {
+      margin-top: 1rem;
+    }
+    .struggling-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0;
+      font-size: 0.85rem;
+    }
+    .struggling-concept {
+      font-size: 0.75rem;
+      color: var(--error);
+      background: var(--error-dim);
+      padding: 0.15rem 0.5rem;
+      border-radius: var(--radius-full);
+    }
+
+    /* Right: Homework builder */
+    .hw-section {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .hw-section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.25rem;
+    }
+
+    /* Prompt version selector */
+    .prompt-selector {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      background: var(--accent-dim);
+      border: 1px solid rgba(129, 140, 248, 0.2);
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      color: var(--accent-bright);
+    }
+    .prompt-selector select {
+      background: transparent;
+      border: none;
+      color: var(--accent-bright);
+      font-size: 0.8rem;
+      padding: 0;
+      min-width: 0;
+      width: auto;
+      background-image: none;
+      padding-right: 0;
+    }
+    .prompt-selector select:focus { box-shadow: none; }
+
+    /* Task card */
+    .hw-task {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+      background: rgba(6, 9, 15, 0.3);
+      transition: all var(--transition);
+    }
+    .hw-task:hover {
+      border-color: var(--border-hover);
+    }
+    .hw-task-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 0.75rem;
+    }
+    .hw-task-number {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      background: var(--accent-dim);
+      color: var(--accent-bright);
+      border-radius: 50%;
+      font-size: 0.8rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .hw-task-title {
+      flex: 1;
+      margin-left: 0.75rem;
+    }
+    .hw-task-title h4 { font-size: 0.95rem; margin-bottom: 0.15rem; }
+    .hw-task-title .task-meta {
+      display: flex;
+      gap: 0.5rem;
+      font-size: 0.75rem;
+    }
+
+    .hw-task-actions {
+      display: flex;
+      gap: 0.35rem;
+    }
+
+    .hw-task-content {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+    .hw-task-content .code-block {
+      margin-top: 0.75rem;
+      font-size: 0.8rem;
+    }
+
+    .hw-task-answer {
+      margin-top: 0.75rem;
+      padding: 0.6rem 0.75rem;
+      background: var(--success-dim);
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      color: var(--success);
+    }
+    .hw-task-answer summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .hw-task-answer p {
+      margin-top: 0.5rem;
+      color: var(--text-secondary);
+    }
+
+    /* Individual homework section */
+    .individual-student {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      margin-bottom: 0.75rem;
+      background: rgba(6, 9, 15, 0.2);
+    }
+    .individual-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+
+    /* Deadline picker */
+    .deadline-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    /* Publish bar */
+    .publish-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(6, 9, 15, 0.95);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 0.75rem 1.5rem;
+      z-index: 50;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .publish-bar .publish-info {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    @media (max-width: 900px) {
+      .hw-layout {
+        grid-template-columns: 1fr;
+      }
+      .lesson-context { position: static; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- === TOP BAR === -->
+<nav class="topbar">
+  <div class="topbar-content">
+    <div class="flex items-center gap-md">
+      <a href="teacher-dashboard.html" class="btn btn-ghost btn-sm">← Назад</a>
+      <div class="logo">🎯 SkillForge</div>
+    </div>
+    <div class="topbar-nav">
+      <a class="nav-link" href="teacher-dashboard.html">Головна</a>
+      <a class="nav-link active" href="#">Домашнє завдання</a>
+      <a class="nav-link" href="#">Курси</a>
+    </div>
+    <div class="topbar-right">
+      <button class="theme-toggle" onclick="toggleTheme()" aria-label="Змінити тему"><span class="theme-icon">🌙</span></button>
+      <div class="dropdown" id="profileDropdown">
+        <button class="dropdown-trigger" onclick="toggleDropdown('profileDropdown')">
+          <div class="avatar avatar-sm" style="background: linear-gradient(135deg, #ec4899, #a855f7);">ІВ</div>
+          <span>Інна</span>
+          <span style="font-size:0.7rem">▾</span>
+        </button>
+        <div class="dropdown-menu">
+          <button class="dropdown-item">👤 Профіль</button>
+          <button class="dropdown-item">⚙️ Налаштування</button>
+          <div class="dropdown-separator"></div>
+          <button class="dropdown-item">🚪 Вийти</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- === MAIN CONTENT === -->
+<main class="page-content" style="padding-bottom: 80px;">
+  <div class="container-wide">
+
+    <h1 class="mb-sm animate-fadeIn">📝 Генерація домашнього завдання</h1>
+    <p class="text-secondary mb-xl animate-fadeIn">Урок: Python — Група А — 28 травня 2025</p>
+
+    <div class="hw-layout">
+
+      <!-- LEFT: Lesson context -->
+      <div class="lesson-context animate-slideUp">
+        <h3>📋 Дані уроку</h3>
+
+        <div class="context-item">
+          <span class="context-label">Тема:</span>
+          <span class="context-value">Об'єкти</span>
+        </div>
+        <div class="context-item">
+          <span class="context-label">Пройшли:</span>
+          <span class="context-value">створення об'єкта, читання полів, зміна полів</span>
+        </div>
+        <div class="context-item">
+          <span class="context-label">Не дійшли:</span>
+          <span class="context-value">методи, масив об'єктів</span>
+        </div>
+        <div class="context-item">
+          <span class="context-label">Тривалість:</span>
+          <span class="context-value">90 хвилин</span>
+        </div>
+        <div class="context-item">
+          <span class="context-label">Учнів:</span>
+          <span class="context-value">8 (всі присутні)</span>
+        </div>
+        <div class="context-item">
+          <span class="context-label">Прохідність:</span>
+          <span class="context-value">65%</span>
+        </div>
+
+        <div class="mt-md">
+          <h4 class="text-sm font-semibold text-muted mb-sm">📊 Типові помилки</h4>
+          <div class="flex-col gap-xs">
+            <div class="badge badge-error text-xs">3 учні: пропущена кома</div>
+            <div class="badge badge-error text-xs">2 учні: undefined variable</div>
+            <div class="badge badge-warning text-xs">1 учень: функція не викликана</div>
+          </div>
+        </div>
+
+        <div class="struggling-list">
+          <h4 class="text-sm font-semibold text-muted mb-sm">⚠️ Потребують уваги</h4>
+          <div class="struggling-item">
+            <div class="avatar avatar-sm" style="width:24px;height:24px;font-size:0.6rem;background:linear-gradient(135deg,#f87171,#ef4444);">ПК</div>
+            <span class="text-sm">Петро</span>
+            <span class="struggling-concept">синтаксис об'єкта</span>
+          </div>
+          <div class="struggling-item">
+            <div class="avatar avatar-sm" style="width:24px;height:24px;font-size:0.6rem;background:linear-gradient(135deg,#fbbf24,#f59e0b);">ОС</div>
+            <span class="text-sm">Оля</span>
+            <span class="struggling-concept">виклик функцій</span>
+          </div>
+          <div class="struggling-item">
+            <div class="avatar avatar-sm" style="width:24px;height:24px;font-size:0.6rem;background:linear-gradient(135deg,#64748b,#475569);">ОП</div>
+            <span class="text-sm">Олег</span>
+            <span class="struggling-concept">undefined змінна</span>
+          </div>
+        </div>
+
+        <div class="mt-lg">
+          <h4 class="text-sm font-semibold text-muted mb-sm">🤖 Prompt / Модель</h4>
+          <div class="prompt-selector">
+            <span>P-07</span>
+            <select>
+              <option>v2 — Gemini 2.5 Flash</option>
+              <option>v1 — Gemini 2.0 Flash</option>
+              <option>v2 — Gemini 2.5 Pro</option>
+            </select>
+          </div>
+          <a href="#" class="text-xs text-accent mt-sm" style="display: block;">Редагувати prompt →</a>
+        </div>
+      </div>
+
+      <!-- RIGHT: Homework tasks -->
+      <div>
+
+        <!-- GROUP HOMEWORK -->
+        <div class="hw-section animate-slideUp">
+          <div class="hw-section-header">
+            <div>
+              <h2 style="font-size: 1.2rem;">📋 Групове завдання</h2>
+              <p class="text-sm text-muted">Для всіх учнів • ~15 хвилин</p>
+            </div>
+            <div class="flex gap-sm">
+              <button class="btn btn-secondary btn-sm">🔄 Перегенерувати все</button>
+              <button class="btn btn-ghost btn-sm">+ Додати завдання</button>
+            </div>
+          </div>
+
+          <!-- Task 1 -->
+          <div class="hw-task animate-slideUp stagger-1">
+            <div class="hw-task-header">
+              <div class="flex items-start">
+                <span class="hw-task-number">1</span>
+                <div class="hw-task-title">
+                  <h4>Передбач значення</h4>
+                  <div class="task-meta">
+                    <span class="badge badge-accent">Layer A</span>
+                    <span class="badge badge-muted">predict_output</span>
+                    <span class="text-muted">~2 хв</span>
+                  </div>
+                </div>
+              </div>
+              <div class="hw-task-actions">
+                <button class="btn btn-ghost btn-icon-sm" data-tooltip="Редагувати">✏️</button>
+                <button class="btn btn-ghost btn-icon-sm" data-tooltip="Перегенерувати">🔄</button>
+                <button class="btn btn-ghost btn-icon-sm" data-tooltip="Видалити">🗑</button>
+              </div>
+            </div>
+            <div class="hw-task-content">
+              <p>Що виведе цей код?</p>
+              <div class="code-block">
+<span class="kw">const</span> user = {
+  <span class="prop">name</span>: <span class="str">"Діма"</span>,
+  <span class="prop">age</span>: <span class="num">15</span>,
+  <span class="prop">city</span>: <span class="str">"Київ"</span>
+};
+<span class="fn">console</span>.<span class="fn">log</span>(user.<span class="prop">city</span>);
+              </div>
+            </div>
+            <details class="hw-task-answer">
+              <summary>📝 Очікувана відповідь</summary>
+              <p>Виведе "Київ" — бо user.city читає значення поля city з об'єкта user.</p>
+            </details>
+          </div>
+
+          <!-- Task 2 -->
+          <div class="hw-task animate-slideUp stagger-2">
+            <div class="hw-task-header">
+              <div class="flex items-start">
+                <span class="hw-task-number">2</span>
+                <div class="hw-task-title">
+                  <h4>Знайди помилку</h4>
+                  <div class="task-meta">
+                    <span class="badge badge-accent">Layer A</span>
+                    <span class="badge badge-muted">fix_bug</span>
+                    <span class="text-muted">~2 хв</span>
+                  </div>
+                </div>
+              </div>
+              <div class="hw-task-actions">
+                <button class="btn btn-ghost btn-icon-sm">✏️</button>
+                <button class="btn btn-ghost btn-icon-sm">🔄</button>
+                <button class="btn btn-ghost btn-icon-sm">🗑</button>
+              </div>
+            </div>
+            <div class="hw-task-content">
+              <p>Цей код має помилку. Знайди і виправ:</p>
+              <div class="code-block">
+<span class="kw">const</span> cat = {
+  <span class="prop">name</span>: <span class="str">"Мурка"</span>
+  <span class="prop">age</span>: <span class="num">4</span>
+};
+              </div>
+            </div>
+            <details class="hw-task-answer">
+              <summary>📝 Очікувана відповідь</summary>
+              <p>Пропущена кома після "Мурка". Правильно: <code class="code-inline">name: "Мурка",</code></p>
+            </details>
+          </div>
+
+          <!-- Task 3 -->
+          <div class="hw-task animate-slideUp stagger-3">
+            <div class="hw-task-header">
+              <div class="flex items-start">
+                <span class="hw-task-number">3</span>
+                <div class="hw-task-title">
+                  <h4>Додай поле до об'єкта</h4>
+                  <div class="task-meta">
+                    <span class="badge badge-warning">Layer B</span>
+                    <span class="badge badge-muted">code_edit</span>
+                    <span class="text-muted">~3 хв</span>
+                  </div>
+                </div>
+              </div>
+              <div class="hw-task-actions">
+                <button class="btn btn-ghost btn-icon-sm">✏️</button>
+                <button class="btn btn-ghost btn-icon-sm">🔄</button>
+                <button class="btn btn-ghost btn-icon-sm">🗑</button>
+              </div>
+            </div>
+            <div class="hw-task-content">
+              <p>Додай поле <code class="code-inline">hobby</code> зі значенням <code class="code-inline">"футбол"</code> до цього об'єкта та виведи його:</p>
+              <div class="code-block">
+<span class="kw">const</span> student = {
+  <span class="prop">name</span>: <span class="str">"Сашко"</span>,
+  <span class="prop">age</span>: <span class="num">14</span>
+};
+<span class="cm">// Додай hobby тут</span>
+
+<span class="fn">console</span>.<span class="fn">log</span>(student.<span class="prop">hobby</span>);
+              </div>
+            </div>
+            <details class="hw-task-answer">
+              <summary>📝 Очікувана відповідь</summary>
+              <p>Додати <code class="code-inline">hobby: "футбол"</code> як третє поле об'єкта (з комою після age).</p>
+            </details>
+          </div>
+
+          <!-- Task 4 -->
+          <div class="hw-task animate-slideUp stagger-4">
+            <div class="hw-task-header">
+              <div class="flex items-start">
+                <span class="hw-task-number">4</span>
+                <div class="hw-task-title">
+                  <h4>Створи об'єкт самостійно</h4>
+                  <div class="task-meta">
+                    <span class="badge badge-error">Layer C</span>
+                    <span class="badge badge-muted">code_write</span>
+                    <span class="text-muted">~5 хв</span>
+                  </div>
+                </div>
+              </div>
+              <div class="hw-task-actions">
+                <button class="btn btn-ghost btn-icon-sm">✏️</button>
+                <button class="btn btn-ghost btn-icon-sm">🔄</button>
+                <button class="btn btn-ghost btn-icon-sm">🗑</button>
+              </div>
+            </div>
+            <div class="hw-task-content">
+              <p>Створи об'єкт <code class="code-inline">phone</code> з полями: brand, model, price. Виведи модель телефону.</p>
+            </div>
+            <details class="hw-task-answer">
+              <summary>📝 Очікувана відповідь</summary>
+              <p>const phone = { brand: "Samsung", model: "A54", price: 12000 }; console.log(phone.model);</p>
+            </details>
+          </div>
+
+          <!-- Task 5 -->
+          <div class="hw-task animate-slideUp stagger-5">
+            <div class="hw-task-header">
+              <div class="flex items-start">
+                <span class="hw-task-number">5</span>
+                <div class="hw-task-title">
+                  <h4>Поясни своїми словами</h4>
+                  <div class="task-meta">
+                    <span class="badge badge-info">Пояснення</span>
+                    <span class="badge badge-muted">explain</span>
+                    <span class="text-muted">~3 хв</span>
+                  </div>
+                </div>
+              </div>
+              <div class="hw-task-actions">
+                <button class="btn btn-ghost btn-icon-sm">✏️</button>
+                <button class="btn btn-ghost btn-icon-sm">🔄</button>
+                <button class="btn btn-ghost btn-icon-sm">🗑</button>
+              </div>
+            </div>
+            <div class="hw-task-content">
+              <p>Поясни своїми словами (2-3 речення): чому після кожного поля в об'єкті потрібна кома? Що станеться якщо її забути?</p>
+            </div>
+            <details class="hw-task-answer">
+              <summary>📝 Очікувана відповідь</summary>
+              <p>Кома відділяє поля об'єкта одне від одного. Без коми браузер не зрозуміє де закінчується одне поле і починається інше, і покаже помилку SyntaxError.</p>
+            </details>
+          </div>
+
+          <!-- Deadline -->
+          <div class="deadline-row mt-md">
+            <span class="text-sm font-medium">📅 Дедлайн:</span>
+            <input type="date" value="2025-05-30" style="max-width: 180px;">
+            <input type="time" value="18:00" style="max-width: 120px;">
+          </div>
+        </div>
+
+        <!-- INDIVIDUAL HOMEWORK -->
+        <div class="hw-section animate-slideUp">
+          <div class="hw-section-header">
+            <div>
+              <h2 style="font-size: 1.2rem;">🔧 Індивідуальне завдання</h2>
+              <p class="text-sm text-muted">Додаткова практика для учнів з проблемами</p>
+            </div>
+          </div>
+
+          <!-- Петро -->
+          <div class="individual-student">
+            <div class="individual-header">
+              <div class="flex items-center gap-sm">
+                <div class="avatar avatar-sm" style="width:28px;height:28px;font-size:0.65rem;background:linear-gradient(135deg,#f87171,#ef4444);">ПК</div>
+                <div>
+                  <span class="font-semibold text-sm">Петро</span>
+                  <span class="struggling-concept" style="margin-left: 0.5rem;">синтаксис об'єкта</span>
+                </div>
+              </div>
+              <div class="flex gap-sm">
+                <button class="btn btn-primary btn-sm" onclick="this.textContent='✅ Згенеровано'; this.disabled=true;">🤖 Згенерувати</button>
+                <button class="btn btn-ghost btn-sm">Пропустити</button>
+              </div>
+            </div>
+            <p class="text-xs text-muted">5 спроб на кроці "Створення об'єкта" • помилка: пропущена кома • Skill Gate: 2/4</p>
+          </div>
+
+          <!-- Оля -->
+          <div class="individual-student">
+            <div class="individual-header">
+              <div class="flex items-center gap-sm">
+                <div class="avatar avatar-sm" style="width:28px;height:28px;font-size:0.65rem;background:linear-gradient(135deg,#fbbf24,#f59e0b);">ОС</div>
+                <div>
+                  <span class="font-semibold text-sm">Оля</span>
+                  <span class="struggling-concept" style="margin-left: 0.5rem;">виклик функцій</span>
+                </div>
+              </div>
+              <div class="flex gap-sm">
+                <button class="btn btn-primary btn-sm" onclick="this.textContent='✅ Згенеровано'; this.disabled=true;">🤖 Згенерувати</button>
+                <button class="btn btn-ghost btn-sm">Пропустити</button>
+              </div>
+            </div>
+            <p class="text-xs text-muted">4 спроби на кроці "Читання властивостей" • undefined is not a function • Skill Gate: 1/4</p>
+          </div>
+
+          <!-- Олег -->
+          <div class="individual-student">
+            <div class="individual-header">
+              <div class="flex items-center gap-sm">
+                <div class="avatar avatar-sm" style="width:28px;height:28px;font-size:0.65rem;background:linear-gradient(135deg,#64748b,#475569);">ОП</div>
+                <div>
+                  <span class="font-semibold text-sm">Олег</span>
+                  <span class="struggling-concept" style="margin-left: 0.5rem;">undefined змінна</span>
+                </div>
+              </div>
+              <div class="flex gap-sm">
+                <button class="btn btn-primary btn-sm" onclick="this.textContent='✅ Згенеровано'; this.disabled=true;">🤖 Згенерувати</button>
+                <button class="btn btn-ghost btn-sm">Пропустити</button>
+              </div>
+            </div>
+            <p class="text-xs text-muted">Неактивний 6 хвилин на кроці 3 • не завершив частину</p>
+          </div>
+        </div>
+
+        <!-- PROMPT VERSION INFO -->
+        <div class="hw-section animate-slideUp">
+          <div class="hw-section-header">
+            <div>
+              <h2 style="font-size: 1.1rem;">🤖 Інформація про генерацію</h2>
+            </div>
+          </div>
+          <div class="grid-2" style="gap: 0.75rem;">
+            <div class="context-item" style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.75rem;">
+              <span class="context-label">Prompt:</span>
+              <span class="context-value">P-07 "Групове ДЗ" <span class="badge badge-accent" style="font-size:0.65rem;">v2</span></span>
+            </div>
+            <div class="context-item" style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.75rem;">
+              <span class="context-label">Модель:</span>
+              <span class="context-value">Gemini 2.5 Flash</span>
+            </div>
+            <div class="context-item" style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.75rem;">
+              <span class="context-label">Попередні:</span>
+              <span class="context-value">v1 → якість 68% | v2 → якість 79%</span>
+            </div>
+            <div class="context-item" style="border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.75rem;">
+              <span class="context-label">Токени:</span>
+              <span class="context-value">1,247 (~$0.003)</span>
+            </div>
+          </div>
+          <a href="#" class="text-sm text-accent mt-md" style="display: inline-flex; align-items: center; gap: 0.25rem;">
+            📊 Переглянути аналітику prompt версій →
+          </a>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- === PUBLISH BAR === -->
+<div class="publish-bar">
+  <div class="publish-info">
+    5 групових завдань + 3 індивідуальних • Дедлайн: 30.05, 18:00
+  </div>
+  <div class="flex gap-sm">
+    <button class="btn btn-ghost">Зберегти чернетку</button>
+    <button class="btn btn-primary">📤 Опублікувати</button>
+  </div>
+</div>
+
+<script>
+  function toggleDropdown(dropdownId) {
+    const dd = document.getElementById(dropdownId);
+    const menu = dd.querySelector('.dropdown-menu');
+    menu.classList.toggle('open');
+  }
+
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('.dropdown-menu.open').forEach(menu => {
+      if (!menu.closest('.dropdown').contains(e.target)) {
+        menu.classList.remove('open');
+      }
+    });
+  });
+</script>
+
+</body>
+</html>

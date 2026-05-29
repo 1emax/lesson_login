@@ -1238,3 +1238,412 @@ dialog .dialog-footer {
   .btn { padding: 0.55rem 1rem; font-size: 0.85rem; }
   .stat-card { padding: 1rem; }
 }
+
+/* ============================================
+   LIGHT THEME
+   ============================================ */
+
+[data-theme="light"] {
+  --bg-primary: #f8fafc;
+  --bg-secondary: #f1f5f9;
+  --bg-tertiary: #e2e8f0;
+  --bg-card: rgba(255, 255, 255, 0.75);
+  --bg-card-hover: rgba(255, 255, 255, 0.92);
+  --bg-card-solid: #ffffff;
+  --bg-input: rgba(15, 23, 42, 0.04);
+
+  --accent: #6366f1;
+  --accent-bright: #4f46e5;
+  --accent-dim: rgba(99, 102, 241, 0.08);
+  --accent-hover: #4338ca;
+  --accent-glow: rgba(99, 102, 241, 0.2);
+
+  --success: #16a34a;
+  --success-dim: rgba(22, 163, 74, 0.08);
+  --warning: #d97706;
+  --warning-dim: rgba(217, 119, 6, 0.08);
+  --error: #dc2626;
+  --error-dim: rgba(220, 38, 38, 0.08);
+  --info: #2563eb;
+  --info-dim: rgba(37, 99, 235, 0.08);
+
+  --text: #1e293b;
+  --text-bright: #0f172a;
+  --text-secondary: #64748b;
+  --text-muted: #94a3b8;
+  --text-dim: #cbd5e1;
+
+  --border: rgba(15, 23, 42, 0.08);
+  --border-hover: rgba(15, 23, 42, 0.15);
+  --border-accent: rgba(99, 102, 241, 0.25);
+
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+  --shadow-lg: 0 8px 30px rgba(0,0,0,0.1);
+  --shadow-glow: 0 0 20px var(--accent-glow);
+}
+
+/* Light theme: specific overrides */
+[data-theme="light"] body {
+  background: var(--bg-primary);
+}
+
+[data-theme="light"] .topbar {
+  background: rgba(241, 245, 249, 0.85);
+  border-bottom-color: rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="light"] .card,
+[data-theme="light"] .stat-card {
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="light"] .btn-primary {
+  color: #ffffff;
+}
+
+[data-theme="light"] .avatar {
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+[data-theme="light"] dialog {
+  background: var(--bg-card-solid);
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+[data-theme="light"] dialog::backdrop {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+[data-theme="light"] .lang-toggle button {
+  color: var(--text-secondary);
+  border-color: rgba(15, 23, 42, 0.1);
+}
+[data-theme="light"] .lang-toggle button.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+[data-theme="light"] input,
+[data-theme="light"] textarea,
+[data-theme="light"] select {
+  background: var(--bg-input);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: var(--text);
+}
+[data-theme="light"] input:focus,
+[data-theme="light"] textarea:focus,
+[data-theme="light"] select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-dim);
+}
+
+/* Code blocks stay dark in light theme */
+[data-theme="light"] .code-block,
+[data-theme="light"] .code-editor-body,
+[data-theme="light"] .code-editor-body textarea,
+[data-theme="light"] .output-panel,
+[data-theme="light"] .student-code-preview {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.12);
+}
+
+[data-theme="light"] .dropdown-menu {
+  background: var(--bg-card-solid);
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+}
+
+[data-theme="light"] .dropdown-item:hover {
+  background: rgba(99, 102, 241, 0.06);
+}
+
+/* scrollbar light */
+[data-theme="light"] ::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.15);
+}
+[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.25);
+}
+
+/* ============================================
+   THEME TOGGLE BUTTON
+   ============================================ */
+.theme-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: transparent;
+  cursor: pointer;
+  font-size: 1.1rem;
+  transition: all var(--transition);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.theme-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent-bright);
+  background: var(--accent-dim);
+}
+
+/* ============================================
+   LOCK / UNLOCK SYSTEM
+   ============================================ */
+
+.part-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  background: var(--bg-card);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  transition: all var(--transition);
+}
+.part-item:hover {
+  border-color: var(--border-hover);
+}
+
+.part-item--locked {
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+}
+.part-item--locked .part-title {
+  color: var(--text-muted);
+}
+
+.part-item--unlocked {
+  cursor: pointer;
+}
+.part-item--unlocked:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.part-item--completed {
+  border-left: 3px solid var(--success);
+}
+
+.part-item--current {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-dim);
+}
+
+.part-item--pending-unlock {
+  opacity: 0.7;
+  border: 1px dashed var(--warning);
+  pointer-events: auto;
+}
+
+.part-status-icon {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+.part-status-icon--locked {
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+}
+.part-status-icon--unlocked {
+  background: var(--accent-dim);
+  color: var(--accent-bright);
+}
+.part-status-icon--completed {
+  background: var(--success-dim);
+  color: var(--success);
+}
+.part-status-icon--pending {
+  background: var(--warning-dim);
+  color: var(--warning);
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+.part-info { flex: 1; min-width: 0; }
+.part-title {
+  font-weight: 600;
+  font-size: 0.95rem;
+  margin-bottom: 0.15rem;
+}
+.part-subtitle {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.unlock-request-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.75rem;
+  background: var(--warning-dim);
+  color: var(--warning);
+  border: 1px solid rgba(251, 191, 36, 0.2);
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.unlock-request-btn:hover {
+  background: rgba(251, 191, 36, 0.2);
+  border-color: var(--warning);
+}
+
+.unlock-pending-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.6rem;
+  background: var(--warning-dim);
+  color: var(--warning);
+  border-radius: var(--radius-full);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+/* Teacher unlock request notification */
+.unlock-request-card {
+  background: var(--bg-card);
+  border: 1px solid rgba(251, 191, 36, 0.2);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.unlock-request-card .unlock-info { flex: 1; }
+.unlock-request-card .unlock-actions {
+  display: flex;
+  gap: 0.35rem;
+}
+
+/* ============================================
+   TEACHER CURSOR (shown on student screen)
+   ============================================ */
+.teacher-cursor {
+  position: fixed;
+  pointer-events: none;
+  z-index: 10000;
+  transition: left 0.08s linear, top 0.08s linear;
+}
+.teacher-cursor-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #f97316;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(249, 115, 22, 0.4);
+}
+.teacher-cursor-label {
+  position: absolute;
+  top: 22px;
+  left: 8px;
+  background: #f97316;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+}
+
+/* Teacher selection highlight */
+.teacher-selection {
+  background: rgba(249, 115, 22, 0.2);
+  border-bottom: 2px solid rgba(249, 115, 22, 0.5);
+  border-radius: 2px;
+}
+
+/* ============================================
+   WATCHING INDICATOR (student sees this)
+   ============================================ */
+.watching-banner {
+  position: fixed;
+  top: var(--topbar-height);
+  left: 0;
+  right: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.45rem 1rem;
+  background: rgba(249, 115, 22, 0.12);
+  border-bottom: 1px solid rgba(249, 115, 22, 0.2);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #f97316;
+  animation: slideDown 0.3s ease;
+}
+.watching-banner .watching-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f97316;
+  animation: pulse-dot 1.5s ease-in-out infinite;
+}
+
+/* ============================================
+   STUDENT LOCATION BADGE (teacher sees this)
+   ============================================ */
+.student-page-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.5rem;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-sm);
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.student-page-badge .page-icon {
+  font-size: 0.75rem;
+}
+
+/* ============================================
+   COURSE VIEW (lock/unlock parts list)
+   ============================================ */
+.course-theme-section {
+  margin-bottom: 2rem;
+}
+.theme-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+.theme-header h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.05rem;
+}
+.parts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.parts-connector {
+  width: 2px;
+  height: 12px;
+  background: var(--border);
+  margin-left: 2.35rem;
+}
