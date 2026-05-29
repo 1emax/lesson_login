@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SkillForge — панель вчителя.">
+  <title>SkillForge — Панель вчителя</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* --- Teacher Dashboard specifics --- */
+    .dashboard-layout {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    .group-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      transition: all var(--transition);
+    }
+    .group-card:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .group-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1rem;
+    }
+    .group-card-header h3 {
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .group-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-bottom: 1rem;
+    }
+    .group-meta span {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .group-alert {
+      font-size: 0.8rem;
+      color: var(--warning);
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin-bottom: 1rem;
+    }
+
+    .group-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    /* Quick actions */
+    .quick-actions {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.75rem;
+    }
+    .quick-action {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 1rem 0.75rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: all var(--transition);
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+    .quick-action:hover {
+      border-color: var(--accent);
+      color: var(--accent-bright);
+      transform: translateY(-2px);
+    }
+    .quick-action .qa-icon {
+      font-size: 1.5rem;
+    }
+
+    /* Activity feed */
+    .activity-panel {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      position: sticky;
+      top: calc(var(--topbar-height) + 1.5rem);
+    }
+    .activity-panel h3 {
+      font-size: 1rem;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* Heatmap */
+    .heatmap-container {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      overflow-x: auto;
+    }
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: 100px repeat(5, 1fr);
+      gap: 4px;
+      min-width: 400px;
+    }
+    .heatmap-header {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 0.25rem;
+      font-weight: 600;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text-bright);
+      margin-bottom: 0;
+    }
+
+    /* Notification dropdown */
+    .notif-dropdown {
+      position: absolute;
+      top: calc(100% + 0.5rem);
+      right: 0;
+      width: 320px;
+      background: var(--bg-card-solid);
+      border: 1px solid var(--border-hover);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-4px);
+      transition: all var(--transition);
+      z-index: 200;
+      padding: 0.5rem;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .notif-dropdown.open { opacity: 1; visibility: visible; transform: translateY(0); }
+    .notif-item {
+      display: flex;
+      gap: 0.75rem;
+      padding: 0.75rem;
+      border-radius: var(--radius-sm);
+      transition: background var(--transition);
+      cursor: pointer;
+    }
+    .notif-item:hover { background: rgba(148,163,184,0.06); }
+    .notif-item .notif-icon { font-size: 1.1rem; flex-shrink: 0; }
+    .notif-item .notif-text { font-size: 0.8rem; color: var(--text-secondary); }
+    .notif-item .notif-text strong { color: var(--text); }
+    .notif-item .notif-time { font-size: 0.7rem; color: var(--text-dim); margin-top: 0.2rem; }
+    .notif-unread { background: var(--accent-dim); }
+
+    @media (max-width: 1024px) {
+      .dashboard-layout { grid-template-columns: 1fr; }
+      .activity-panel { position: static; }
+      .quick-actions { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 480px) {
+      .quick-actions { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- === TOP BAR === -->
+<nav class="topbar">
+  <div class="topbar-content">
+    <div class="logo">🎯 SkillForge</div>
+
+    <div class="topbar-nav">
+      <a class="nav-link active" href="#">Головна</a>
+      <a class="nav-link" href="#">Курси</a>
+      <a class="nav-link" href="#">Учні</a>
+    </div>
+
+    <div class="topbar-right">
+      <div class="lang-toggle">
+        <button class="active">UA</button>
+        <button>RU</button>
+      </div>
+
+      <div style="position:relative;" id="notifWrapper">
+        <button class="notification-btn" onclick="toggleNotifications()">
+          🔔
+          <span class="notif-count">3</span>
+        </button>
+        <div class="notif-dropdown" id="notifDropdown">
+          <div class="notif-item notif-unread">
+            <span class="notif-icon">🆘</span>
+            <div>
+              <div class="notif-text"><strong>Петро</strong> потребує допомоги з «Функції»</div>
+              <div class="notif-time">5 хв тому</div>
+            </div>
+          </div>
+          <div class="notif-item notif-unread">
+            <span class="notif-icon">⚠️</span>
+            <div>
+              <div class="notif-text"><strong>Олег</strong> застряг на кроці 3 вже 20 хвилин</div>
+              <div class="notif-time">15 хв тому</div>
+            </div>
+          </div>
+          <div class="notif-item notif-unread">
+            <span class="notif-icon">🤖</span>
+            <div>
+              <div class="notif-text">AI чернетка готова: «<strong>Цикли while</strong>»</div>
+              <div class="notif-time">1 год тому</div>
+            </div>
+          </div>
+          <div class="notif-item">
+            <span class="notif-icon">✅</span>
+            <div>
+              <div class="notif-text"><strong>Маша</strong> завершила «Змінні»</div>
+              <div class="notif-time">2 год тому</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dropdown" id="profileDropdown">
+        <button class="dropdown-trigger" onclick="toggleDropdown('profileDropdown')">
+          <div class="avatar avatar-sm" style="background: linear-gradient(135deg, #ec4899, #a855f7);">ІВ</div>
+          <span>Інна</span>
+          <span style="font-size:0.7rem">▾</span>
+        </button>
+        <div class="dropdown-menu">
+          <button class="dropdown-item">👤 Профіль</button>
+          <button class="dropdown-item">⚙️ Налаштування</button>
+          <div class="dropdown-separator"></div>
+          <button class="dropdown-item" onclick="window.location.href='login.html'">🚪 Вийти</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- === MAIN CONTENT === -->
+<main class="page-content">
+  <div class="container-wide">
+
+    <!-- Pending approval banner -->
+    <div class="banner banner-warning mb-lg animate-slideDown" id="approvalBanner">
+      <span>⚠️</span>
+      <span>2 учні очікують підтвердження</span>
+      <a href="#" class="font-semibold" style="color: var(--warning);">Переглянути →</a>
+      <button class="banner-dismiss" onclick="document.getElementById('approvalBanner').style.display='none'">✕</button>
+    </div>
+
+    <!-- Stats -->
+    <div class="grid-4 mb-xl">
+      <div class="stat-card animate-slideUp stagger-1">
+        <div class="stat-icon">👥</div>
+        <div class="stat-value">24</div>
+        <div class="stat-label">учні</div>
+      </div>
+      <div class="stat-card animate-slideUp stagger-2">
+        <div class="stat-icon">🟢</div>
+        <div class="stat-value">18</div>
+        <div class="stat-label">онлайн зараз</div>
+      </div>
+      <div class="stat-card animate-slideUp stagger-3" style="--accent-glow: rgba(248,113,113,0.25);">
+        <div class="stat-icon">🆘</div>
+        <div class="stat-value" style="color: var(--error);">3</div>
+        <div class="stat-label">запити допомоги</div>
+      </div>
+      <div class="stat-card animate-slideUp stagger-4">
+        <div class="stat-icon">📚</div>
+        <div class="stat-value">5</div>
+        <div class="stat-label">уроків цього тижня</div>
+      </div>
+    </div>
+
+    <!-- Dashboard layout: main + sidebar -->
+    <div class="dashboard-layout">
+
+      <!-- LEFT: Main content -->
+      <div class="flex-col gap-xl">
+
+        <!-- Groups -->
+        <div>
+          <div class="section-header">
+            <h2 class="section-title">📋 Мої групи</h2>
+            <button class="btn btn-ghost btn-sm">+ Нова група</button>
+          </div>
+
+          <div class="flex-col gap-md">
+            <!-- Group 1 -->
+            <div class="group-card animate-slideUp stagger-2">
+              <div class="group-card-header">
+                <h3>🐍 Python — Група А</h3>
+                <span class="badge badge-success badge-dot">8 учнів</span>
+              </div>
+              <div class="group-meta">
+                <span>📖 Поточна тема: Об'єкти</span>
+                <span>📅 Останній урок: вчора</span>
+              </div>
+              <div class="group-alert">
+                ⚡ 2 учні потребують допомоги
+              </div>
+              <div class="group-actions">
+                <a href="live-lesson.html" class="btn btn-primary btn-sm">▶ Почати урок</a>
+                <button class="btn btn-ghost btn-sm">Керувати</button>
+                <button class="btn btn-ghost btn-sm">📊 Звіт</button>
+              </div>
+            </div>
+
+            <!-- Group 2 -->
+            <div class="group-card animate-slideUp stagger-3">
+              <div class="group-card-header">
+                <h3>🌐 Web Front-end — Група Б</h3>
+                <span class="badge badge-accent badge-dot">6 учнів</span>
+              </div>
+              <div class="group-meta">
+                <span>📖 Поточна тема: JavaScript основи</span>
+                <span>📅 Останній урок: 3 дні тому</span>
+              </div>
+              <div class="group-actions">
+                <a href="live-lesson.html" class="btn btn-primary btn-sm">▶ Почати урок</a>
+                <button class="btn btn-ghost btn-sm">Керувати</button>
+                <button class="btn btn-ghost btn-sm">📊 Звіт</button>
+              </div>
+            </div>
+
+            <!-- Group 3: Individual -->
+            <div class="group-card animate-slideUp stagger-4">
+              <div class="group-card-header">
+                <h3>🐍 Python — Індивідуальний (Петро)</h3>
+                <span class="badge badge-muted badge-dot">1 учень</span>
+              </div>
+              <div class="group-meta">
+                <span>📖 Поточна тема: Цикли</span>
+                <span>📅 Останній урок: сьогодні</span>
+              </div>
+              <div class="group-actions">
+                <a href="live-lesson.html" class="btn btn-primary btn-sm">▶ Почати урок</a>
+                <button class="btn btn-ghost btn-sm">Керувати</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div>
+          <h2 class="section-title mb-md">⚡ Швидкі дії</h2>
+          <div class="quick-actions">
+            <div class="quick-action animate-slideUp stagger-1">
+              <span class="qa-icon">➕</span>
+              <span>Створити курс</span>
+            </div>
+            <div class="quick-action animate-slideUp stagger-2">
+              <span class="qa-icon">📝</span>
+              <span>Редагувати контент</span>
+            </div>
+            <div class="quick-action animate-slideUp stagger-3">
+              <span class="qa-icon">🤖</span>
+              <span>AI Генерація</span>
+            </div>
+            <div class="quick-action animate-slideUp stagger-4">
+              <span class="qa-icon">📊</span>
+              <span>Звіти</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Skill Heatmap -->
+        <div>
+          <h2 class="section-title mb-md">🗺️ Карта навичок — Група А</h2>
+          <div class="heatmap-container animate-fadeIn">
+            <div class="heatmap-grid">
+              <!-- Header row -->
+              <div class="heatmap-header"></div>
+              <div class="heatmap-header">Маша</div>
+              <div class="heatmap-header">Петро</div>
+              <div class="heatmap-header">Оля</div>
+              <div class="heatmap-header">Діма</div>
+              <div class="heatmap-header">Олег</div>
+
+              <!-- Row: Змінні -->
+              <div class="heatmap-label">Змінні</div>
+              <div class="heatmap-cell heatmap-cell--green" data-tooltip="Маша — Добре">✓</div>
+              <div class="heatmap-cell heatmap-cell--green" data-tooltip="Петро — Добре">✓</div>
+              <div class="heatmap-cell heatmap-cell--yellow" data-tooltip="Оля — Середньо">~</div>
+              <div class="heatmap-cell heatmap-cell--green" data-tooltip="Діма — Добре">✓</div>
+              <div class="heatmap-cell heatmap-cell--green" data-tooltip="Олег — Добре">✓</div>
+
+              <!-- Row: Функції -->
+              <div class="heatmap-label">Функції</div>
+              <div class="heatmap-cell heatmap-cell--green" data-tooltip="Маша — Добре">✓</div>
+              <div class="heatmap-cell heatmap-cell--yellow" data-tooltip="Петро — Середньо">~</div>
+              <div class="heatmap-cell heatmap-cell--red" data-tooltip="Оля — Слабко">✗</div>
+              <div class="heatmap-cell heatmap-cell--yellow" data-tooltip="Діма — Середньо">~</div>
+              <div class="heatmap-cell heatmap-cell--yellow" data-tooltip="Олег — Середньо">~</div>
+
+              <!-- Row: Об'єкти -->
+              <div class="heatmap-label">Об'єкти</div>
+              <div class="heatmap-cell heatmap-cell--yellow" data-tooltip="Маша — Середньо">~</div>
+              <div class="heatmap-cell heatmap-cell--red" data-tooltip="Петро — Слабко">✗</div>
+              <div class="heatmap-cell heatmap-cell--red" data-tooltip="Оля — Слабко">✗</div>
+              <div class="heatmap-cell heatmap-cell--yellow" data-tooltip="Діма — Середньо">~</div>
+              <div class="heatmap-cell heatmap-cell--red" data-tooltip="Олег — Слабко">✗</div>
+
+              <!-- Row: DOM -->
+              <div class="heatmap-label">DOM</div>
+              <div class="heatmap-cell heatmap-cell--green" data-tooltip="Маша — Добре">✓</div>
+              <div class="heatmap-cell heatmap-cell--green" data-tooltip="Петро — Добре">✓</div>
+              <div class="heatmap-cell heatmap-cell--yellow" data-tooltip="Оля — Середньо">~</div>
+              <div class="heatmap-cell heatmap-cell--green" data-tooltip="Діма — Добре">✓</div>
+              <div class="heatmap-cell heatmap-cell--green" data-tooltip="Олег — Добре">✓</div>
+
+              <!-- Row: Цикли -->
+              <div class="heatmap-label">Цикли</div>
+              <div class="heatmap-cell heatmap-cell--green" data-tooltip="Маша — Добре">✓</div>
+              <div class="heatmap-cell heatmap-cell--yellow" data-tooltip="Петро — Середньо">~</div>
+              <div class="heatmap-cell heatmap-cell--yellow" data-tooltip="Оля — Середньо">~</div>
+              <div class="heatmap-cell heatmap-cell--green" data-tooltip="Діма — Добре">✓</div>
+              <div class="heatmap-cell heatmap-cell--yellow" data-tooltip="Олег — Середньо">~</div>
+            </div>
+
+            <div class="flex gap-lg mt-md" style="font-size: 0.75rem; color: var(--text-muted);">
+              <span class="flex items-center gap-xs"><span class="heatmap-cell heatmap-cell--green" style="width:16px;height:16px;font-size:0.55rem;">✓</span> Добре</span>
+              <span class="flex items-center gap-xs"><span class="heatmap-cell heatmap-cell--yellow" style="width:16px;height:16px;font-size:0.55rem;">~</span> Середньо</span>
+              <span class="flex items-center gap-xs"><span class="heatmap-cell heatmap-cell--red" style="width:16px;height:16px;font-size:0.55rem;">✗</span> Слабко</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Activity feed -->
+      <div class="activity-panel animate-slideUp stagger-3">
+        <h3>📡 Активність</h3>
+
+        <div class="feed-item animate-fadeIn stagger-1">
+          <span class="feed-icon">🟢</span>
+          <div>
+            <div class="feed-text"><strong>Маша</strong> завершила «Змінні»</div>
+            <div class="feed-time">10 хв тому</div>
+          </div>
+        </div>
+
+        <div class="feed-item animate-fadeIn stagger-2">
+          <span class="feed-icon">🆘</span>
+          <div>
+            <div class="feed-text"><strong>Петро</strong> потребує допомоги з «Функції»</div>
+            <div class="feed-time">15 хв тому</div>
+          </div>
+        </div>
+
+        <div class="feed-item animate-fadeIn stagger-3">
+          <span class="feed-icon">⚠️</span>
+          <div>
+            <div class="feed-text"><strong>Олег</strong> застряг на кроці 3 вже 20 хвилин</div>
+            <div class="feed-time">20 хв тому</div>
+          </div>
+        </div>
+
+        <div class="feed-item animate-fadeIn stagger-4">
+          <span class="feed-icon">✅</span>
+          <div>
+            <div class="feed-text"><strong>Група А:</strong> 6/8 учнів завершили Частину 2</div>
+            <div class="feed-time">1 год тому</div>
+          </div>
+        </div>
+
+        <div class="feed-item animate-fadeIn stagger-5">
+          <span class="feed-icon">🤖</span>
+          <div>
+            <div class="feed-text">AI чернетка готова: «<strong>Цикли while</strong>»</div>
+            <div class="feed-time">2 год тому</div>
+          </div>
+        </div>
+
+        <div class="feed-item animate-fadeIn stagger-6">
+          <span class="feed-icon">📈</span>
+          <div>
+            <div class="feed-text"><strong>Настя</strong> пройшла діагностику: 4/5</div>
+            <div class="feed-time">3 год тому</div>
+          </div>
+        </div>
+
+        <div class="feed-item animate-fadeIn stagger-7">
+          <span class="feed-icon">🎯</span>
+          <div>
+            <div class="feed-text"><strong>Аня</strong> завершила Skill Gate «Об'єкти»</div>
+            <div class="feed-time">вчора</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<script>
+  function toggleDropdown(dropdownId) {
+    const dd = document.getElementById(dropdownId);
+    const menu = dd.querySelector('.dropdown-menu');
+    menu.classList.toggle('open');
+  }
+
+  function toggleNotifications() {
+    document.getElementById('notifDropdown').classList.toggle('open');
+  }
+
+  // Close dropdowns on outside click
+  document.addEventListener('click', (e) => {
+    // Profile dropdown
+    document.querySelectorAll('.dropdown-menu.open').forEach(menu => {
+      if (!menu.closest('.dropdown').contains(e.target)) {
+        menu.classList.remove('open');
+      }
+    });
+    // Notification dropdown
+    const nw = document.getElementById('notifWrapper');
+    const nd = document.getElementById('notifDropdown');
+    if (nd.classList.contains('open') && !nw.contains(e.target)) {
+      nd.classList.remove('open');
+    }
+  });
+
+  // Language toggle
+  document.querySelectorAll('.lang-toggle').forEach(toggle => {
+    toggle.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        toggle.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+  });
+</script>
+
+</body>
+</html>

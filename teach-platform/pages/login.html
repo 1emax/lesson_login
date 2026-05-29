@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SkillForge — платформа для навчання програмуванню. Увійдіть або зареєструйтесь.">
+  <title>SkillForge — Вхід</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* --- Login-specific styles --- */
+    .login-page {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      padding: 2rem 1rem;
+    }
+
+    /* Animated background orbs */
+    .login-page::before,
+    .login-page::after {
+      content: '';
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.35;
+      z-index: 0;
+    }
+    .login-page::before {
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, #6366f1 0%, transparent 70%);
+      top: -150px;
+      right: -100px;
+      animation: float 20s ease-in-out infinite;
+    }
+    .login-page::after {
+      width: 400px;
+      height: 400px;
+      background: radial-gradient(circle, #7c3aed 0%, transparent 70%);
+      bottom: -120px;
+      left: -80px;
+      animation: float 25s ease-in-out infinite reverse;
+    }
+
+    .orb-3 {
+      position: absolute;
+      width: 300px;
+      height: 300px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ec4899 0%, transparent 70%);
+      filter: blur(80px);
+      opacity: 0.2;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      animation: float 30s ease-in-out infinite;
+      z-index: 0;
+    }
+
+    .login-card {
+      background: rgba(17, 24, 39, 0.55);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+      border-radius: var(--radius-2xl);
+      padding: 2.5rem 2.25rem;
+      width: 100%;
+      max-width: 420px;
+      position: relative;
+      z-index: 1;
+      animation: slideUp 0.5s ease;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+    }
+
+    .login-logo {
+      text-align: center;
+      margin-bottom: 0.5rem;
+    }
+    .login-logo .logo-icon { font-size: 2.5rem; display: block; margin-bottom: 0.5rem; }
+    .login-logo h1 {
+      font-size: 1.75rem;
+      background: linear-gradient(135deg, #a5b4fc, #818cf8, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .login-tagline {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: 2rem;
+    }
+
+    .login-form .form-group { margin-bottom: 1.15rem; }
+
+    .login-form .input-with-icon input {
+      padding-left: 2.75rem;
+      height: 48px;
+      border-radius: var(--radius-md);
+      background: rgba(6, 9, 15, 0.5);
+    }
+
+    .login-form .btn-primary {
+      height: 48px;
+      font-size: 1rem;
+      border-radius: var(--radius-md);
+    }
+
+    .login-switch {
+      text-align: center;
+      margin-top: 1.5rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+    .login-switch a {
+      color: var(--accent-bright);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .login-switch a:hover { text-decoration: underline; }
+
+    .login-footer {
+      text-align: center;
+      margin-top: 2rem;
+    }
+
+    /* --- Views transition --- */
+    .login-view {
+      display: none;
+      animation: fadeIn 0.35s ease;
+    }
+    .login-view.active {
+      display: block;
+    }
+
+    /* --- Post-register state --- */
+    .success-state {
+      text-align: center;
+      padding: 1.5rem 0;
+    }
+    .success-state .success-icon {
+      font-size: 4rem;
+      display: block;
+      margin-bottom: 1rem;
+      animation: float 3s ease-in-out infinite;
+    }
+    .success-state h2 { margin-bottom: 0.75rem; }
+    .success-state p { color: var(--text-secondary); font-size: 0.9rem; }
+
+    /* Divider */
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin: 1.5rem 0;
+      color: var(--text-dim);
+      font-size: 0.8rem;
+    }
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+  </style>
+</head>
+<body>
+
+<div class="login-page">
+  <div class="orb-3"></div>
+
+  <div class="login-card">
+    <!-- === LOGIN VIEW === -->
+    <div id="loginView" class="login-view active">
+      <div class="login-logo">
+        <span class="logo-icon">🎯</span>
+        <h1>SkillForge</h1>
+      </div>
+      <p class="login-tagline">Платформа для навчання програмуванню</p>
+
+      <form class="login-form" onsubmit="return false;">
+        <div class="form-group">
+          <div class="input-with-icon">
+            <span class="input-icon">✉️</span>
+            <input type="email" id="loginEmail" placeholder="Електронна пошта" autocomplete="email">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="input-with-icon">
+            <span class="input-icon">🔒</span>
+            <input type="password" id="loginPassword" placeholder="Пароль" autocomplete="current-password">
+            <button type="button" class="password-toggle" onclick="togglePassword('loginPassword', this)" aria-label="Показати пароль">👁️</button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block btn-lg" onclick="window.location.href='student-home.html'">
+          Увійти
+        </button>
+      </form>
+
+      <div class="login-switch">
+        Немає акаунту? <a onclick="showView('registerView')">Зареєструватися →</a>
+      </div>
+
+      <div class="login-footer">
+        <div class="lang-toggle">
+          <button class="active">🇺🇦 UA</button>
+          <button>RU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- === REGISTER VIEW === -->
+    <div id="registerView" class="login-view">
+      <div class="login-logo">
+        <span class="logo-icon">🎯</span>
+        <h1>SkillForge</h1>
+      </div>
+      <p class="login-tagline">Створіть акаунт для навчання</p>
+
+      <form class="login-form" onsubmit="return false;">
+        <div class="form-group">
+          <div class="input-with-icon">
+            <span class="input-icon">👤</span>
+            <input type="text" id="regName" placeholder="Ім'я для відображення" autocomplete="name">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="input-with-icon">
+            <span class="input-icon">✉️</span>
+            <input type="email" id="regEmail" placeholder="Електронна пошта" autocomplete="email">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="input-with-icon">
+            <span class="input-icon">🔒</span>
+            <input type="password" id="regPassword" placeholder="Пароль" autocomplete="new-password" oninput="updateStrength(this.value)">
+            <button type="button" class="password-toggle" onclick="togglePassword('regPassword', this)" aria-label="Показати пароль">👁️</button>
+          </div>
+          <div class="strength-bar">
+            <div class="strength-bar-fill" id="strengthFill"></div>
+          </div>
+          <span class="text-xs text-muted" id="strengthText"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block btn-lg" onclick="showView('successView')">
+          Зареєструватися
+        </button>
+      </form>
+
+      <div class="login-switch">
+        Вже є акаунт? <a onclick="showView('loginView')">Увійти →</a>
+      </div>
+
+      <div class="login-footer">
+        <div class="lang-toggle">
+          <button class="active">🇺🇦 UA</button>
+          <button>RU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- === SUCCESS VIEW === -->
+    <div id="successView" class="login-view">
+      <div class="success-state">
+        <span class="success-icon">🎉</span>
+        <h2>Дякуємо за реєстрацію!</h2>
+        <p>Очікуйте підтвердження від вчителя.</p>
+        <p class="text-muted text-sm mt-md">Ми повідомимо вас, коли ваш акаунт буде активовано.</p>
+        <div class="mt-lg">
+          <button class="btn btn-secondary" onclick="showView('loginView')">← Повернутися до входу</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function showView(viewId) {
+    document.querySelectorAll('.login-view').forEach(v => v.classList.remove('active'));
+    document.getElementById(viewId).classList.add('active');
+  }
+
+  function togglePassword(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (input.type === 'password') {
+      input.type = 'text';
+      btn.textContent = '🙈';
+    } else {
+      input.type = 'password';
+      btn.textContent = '👁️';
+    }
+  }
+
+  function updateStrength(password) {
+    const fill = document.getElementById('strengthFill');
+    const text = document.getElementById('strengthText');
+    const len = password.length;
+    let pct, color, label;
+
+    if (len === 0) { pct = 0; color = 'transparent'; label = ''; }
+    else if (len < 4) { pct = 20; color = '#ef4444'; label = 'Дуже слабкий'; }
+    else if (len < 6) { pct = 40; color = '#f97316'; label = 'Слабкий'; }
+    else if (len < 8) { pct = 60; color = '#fbbf24'; label = 'Середній'; }
+    else if (len < 12) { pct = 80; color = '#34d399'; label = 'Хороший'; }
+    else { pct = 100; color = '#22c55e'; label = 'Відмінний'; }
+
+    fill.style.width = pct + '%';
+    fill.style.background = color;
+    text.textContent = label;
+    text.style.color = color;
+  }
+
+  // Language toggle
+  document.querySelectorAll('.lang-toggle').forEach(toggle => {
+    toggle.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        toggle.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+  });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SkillForge — навчальний екран з практикою.">
+  <title>SkillForge — Створення об'єктів</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* --- Learning Screen specific --- */
+    .learn-topbar {
+      height: auto;
+      min-height: var(--topbar-height);
+      padding: 0.5rem 0;
+    }
+    .learn-topbar .topbar-content {
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+    .breadcrumb a {
+      color: var(--text-secondary);
+      transition: color var(--transition);
+    }
+    .breadcrumb a:hover { color: var(--accent-bright); }
+    .breadcrumb .sep { color: var(--text-dim); }
+    .breadcrumb .current { color: var(--text); font-weight: 600; }
+
+    .topbar-step-info {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    /* Two-panel layout */
+    .learn-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      min-height: calc(100vh - var(--topbar-height) - 60px);
+      padding-top: calc(var(--topbar-height) + 1rem);
+    }
+
+    .learn-panel {
+      padding: 1.5rem;
+      overflow-y: auto;
+      max-height: calc(100vh - var(--topbar-height) - 60px);
+    }
+
+    .content-panel {
+      border-right: 1px solid var(--border);
+    }
+
+    .practice-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    /* Step navigation dots */
+    .step-nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+      padding: 0.75rem 1.5rem;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+      position: fixed;
+      top: var(--topbar-height);
+      left: 0;
+      right: 0;
+      z-index: 50;
+    }
+
+    .learn-layout {
+      padding-top: calc(var(--topbar-height) + 50px + 1rem);
+    }
+
+    /* Content section styles */
+    .step-title {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .explanation {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      line-height: 1.75;
+      margin-bottom: 1.5rem;
+    }
+    .explanation strong { color: var(--text-bright); font-weight: 600; }
+
+    .metaphor-card {
+      background: var(--accent-dim);
+      border: 1px solid rgba(129, 140, 248, 0.2);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.25rem;
+      margin: 1rem 0 1.5rem;
+      font-size: 0.9rem;
+      color: var(--accent-bright);
+    }
+    .metaphor-card .metaphor-icon { font-size: 1.3rem; margin-right: 0.5rem; }
+
+    /* Checkpoint card */
+    .checkpoint-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      margin-top: 1.5rem;
+    }
+    .checkpoint-card h4 {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      color: var(--warning);
+    }
+
+    /* Practice section */
+    .practice-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .practice-header h3 { font-size: 1.05rem; }
+
+    .practice-actions {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .hint-box {
+      background: var(--warning-dim);
+      border: 1px solid rgba(251, 191, 36, 0.2);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.25rem;
+      font-size: 0.9rem;
+      color: var(--warning);
+      animation: slideDown 0.3s ease;
+    }
+    .hint-box strong { display: block; margin-bottom: 0.25rem; }
+
+    .attempt-counter {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    /* Bottom bar */
+    .learn-bottombar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(6, 9, 15, 0.9);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 0.75rem 1.5rem;
+      z-index: 50;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .bottombar-center {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    /* Skill Gate section */
+    .skill-gate-section {
+      margin-top: 2rem;
+    }
+
+    /* Mobile */
+    @media (max-width: 900px) {
+      .learn-layout {
+        grid-template-columns: 1fr;
+      }
+      .content-panel {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        max-height: none;
+      }
+      .practice-panel { max-height: none; }
+      .learn-panel { max-height: none; }
+    }
+
+    /* Ensure bottom bar doesn't cover content */
+    .learn-layout { padding-bottom: 70px; }
+  </style>
+</head>
+<body>
+
+<!-- === TOP BAR === -->
+<nav class="topbar learn-topbar">
+  <div class="topbar-content">
+    <div class="breadcrumb">
+      <a href="student-home.html">← Назад</a>
+      <span class="sep">/</span>
+      <a href="#">🐍 Python</a>
+      <span class="sep">/</span>
+      <a href="#">Тема 3: Об'єкти</a>
+      <span class="sep">/</span>
+      <span class="current">Частина 2: Створення об'єктів</span>
+    </div>
+    <div class="topbar-step-info">
+      <span>Крок 3 з 7</span>
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('helpDialog').showModal()">❓ Допомога</button>
+    </div>
+  </div>
+</nav>
+
+<!-- === STEP NAVIGATION === -->
+<div class="step-nav-bar">
+  <button class="step-dot step-dot--done" data-tooltip="Що таке об'єкт"></button>
+  <div class="step-connector step-connector--done"></div>
+  <button class="step-dot step-dot--done" data-tooltip="Читання властивостей"></button>
+  <div class="step-connector step-connector--done"></div>
+  <button class="step-dot step-dot--current" data-tooltip="Створення об'єкта"></button>
+  <div class="step-connector"></div>
+  <button class="step-dot" data-tooltip="Зміна значень"></button>
+  <div class="step-connector"></div>
+  <button class="step-dot" data-tooltip="Додавання полів"></button>
+  <div class="step-connector"></div>
+  <button class="step-dot" data-tooltip="Метод об'єкта"></button>
+  <div class="step-connector"></div>
+  <button class="step-dot step-dot--locked" data-tooltip="Практика"></button>
+</div>
+
+<!-- === MAIN LAYOUT === -->
+<div class="learn-layout">
+
+  <!-- LEFT: CONTENT PANEL -->
+  <div class="learn-panel content-panel">
+    <div class="step-title animate-fadeIn">
+      📝 Створення простого об'єкта
+    </div>
+
+    <div class="explanation animate-fadeIn">
+      <p>
+        <strong>Об'єкт</strong> — це як <strong>коробка з підписаними відділеннями</strong>. 
+        Кожне відділення має назву (ключ) і зберігає одне значення.
+      </p>
+    </div>
+
+    <div class="metaphor-card animate-fadeIn">
+      <span class="metaphor-icon">💡</span>
+      Уяви візитку: на ній написано ім'я, вік, місто. Об'єкт — це така «цифрова візитка» в коді. 
+      Замість окремих змінних, ми зберігаємо все в одному місці.
+    </div>
+
+    <div class="explanation animate-fadeIn">
+      <p>
+        Щоб створити об'єкт, використовуємо фігурні дужки <code class="code-inline">{ }</code>. 
+        Всередині пишемо <strong>пари ключ: значення</strong>, розділені комами:
+      </p>
+    </div>
+
+    <!-- Runnable example -->
+    <div class="mb-lg animate-fadeIn">
+      <div class="code-label code-label--run">▶ Приклад для запуску</div>
+      <div class="code-block">
+<span class="kw">const</span> cat = {
+  <span class="prop">name</span>: <span class="str">"Барсік"</span>,
+  <span class="prop">age</span>: <span class="num">3</span>,
+  <span class="prop">color</span>: <span class="str">"рудий"</span>
+};
+
+<span class="fn">console</span>.<span class="fn">log</span>(cat.<span class="prop">name</span>);  <span class="cm">// "Барсік"</span>
+<span class="fn">console</span>.<span class="fn">log</span>(cat.<span class="prop">age</span>);   <span class="cm">// 3</span>
+      </div>
+    </div>
+
+    <div class="explanation">
+      <p>
+        Зверни увагу:
+      </p>
+      <ul style="color: var(--text-secondary); padding-left: 1.25rem; margin-bottom: 1rem;">
+        <li><strong>const cat</strong> — створює змінну з назвою <code class="code-inline">cat</code></li>
+        <li>Після кожного поля стоїть <strong>кома</strong> (окрім останнього)</li>
+        <li>Рядки в лапках, числа — без</li>
+        <li>Щоб прочитати поле: <code class="code-inline">cat.name</code> (через крапку)</li>
+      </ul>
+    </div>
+
+    <!-- Try modifying -->
+    <div class="mb-lg animate-fadeIn">
+      <div class="code-label code-label--workspace">🔍 Спробуй змінити</div>
+      <div class="code-block" style="border-color: var(--border-accent);">
+<span class="cm">// Спробуй змінити ім'я та вік кота:</span>
+<span class="kw">const</span> cat = {
+  <span class="prop">name</span>: <span class="str">"___"</span>,     <span class="cm">// вписати своє</span>
+  <span class="prop">age</span>: <span class="num">___</span>,        <span class="cm">// вписати число</span>
+  <span class="prop">color</span>: <span class="str">"___"</span>    <span class="cm">// вписати колір</span>
+};
+      </div>
+    </div>
+
+    <!-- Checkpoint -->
+    <div class="checkpoint-card animate-fadeIn">
+      <h4>❓ Перевір себе</h4>
+      <p class="text-secondary text-sm mb-md">Що виведе <code class="code-inline">console.log(cat.color)</code>?</p>
+      <div class="radio-group" id="checkpointRadio">
+        <label class="radio-option" onclick="selectRadio(this)">
+          <input type="radio" name="checkpoint1" value="cat"> <span>cat</span>
+        </label>
+        <label class="radio-option" onclick="selectRadio(this)">
+          <input type="radio" name="checkpoint1" value="color"> <span>color</span>
+        </label>
+        <label class="radio-option" onclick="selectRadio(this)">
+          <input type="radio" name="checkpoint1" value="рудий"> <span>"рудий"</span>
+        </label>
+        <label class="radio-option" onclick="selectRadio(this)">
+          <input type="radio" name="checkpoint1" value="error"> <span>помилка</span>
+        </label>
+      </div>
+      <button class="btn btn-primary btn-sm mt-md" onclick="checkAnswer()">Перевірити</button>
+      <div id="checkResult" class="mt-sm text-sm" style="display:none;"></div>
+    </div>
+
+    <!-- SKILL GATE SECTION -->
+    <div class="skill-gate-section animate-fadeIn">
+      <div class="skill-gate">
+        <div class="skill-gate-header">
+          <span class="skill-gate-icon">🔑</span>
+          <div>
+            <h3>Перевірка навичок: Змінні</h3>
+            <p class="text-secondary text-sm" style="margin:0;">Перед наступним кроком перевіримо, чи готові ви</p>
+          </div>
+        </div>
+
+        <div class="card mb-md" style="background: var(--bg-code);">
+          <div class="code-block" style="border: none; padding: 0.75rem 0;">
+<span class="kw">let</span> age = <span class="num">12</span>;
+age = age + <span class="num">1</span>;
+<span class="cm">// Яке значення age?</span>
+          </div>
+        </div>
+
+        <div class="radio-group mb-md" id="gateRadio">
+          <label class="radio-option" onclick="selectRadio(this)">
+            <input type="radio" name="gate1" value="12"> <span>12</span>
+          </label>
+          <label class="radio-option" onclick="selectRadio(this)">
+            <input type="radio" name="gate1" value="13"> <span>13</span>
+          </label>
+          <label class="radio-option" onclick="selectRadio(this)">
+            <input type="radio" name="gate1" value="1"> <span>1</span>
+          </label>
+          <label class="radio-option" onclick="selectRadio(this)">
+            <input type="radio" name="gate1" value="121"> <span>121</span>
+          </label>
+        </div>
+
+        <div class="flex-between">
+          <button class="btn btn-primary">Відповісти</button>
+          <div class="flex items-center gap-sm">
+            <div class="progress" style="width: 120px;">
+              <div class="progress-bar" style="width: 25%;"></div>
+            </div>
+            <span class="text-sm text-muted">1 / 4</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: PRACTICE PANEL -->
+  <div class="learn-panel practice-panel">
+    <div class="practice-header mb-md">
+      <h3>💻 Практика</h3>
+      <span class="badge badge-accent">Крок 3</span>
+    </div>
+
+    <p class="text-secondary text-sm mb-md">
+      Створіть об'єкт <code class="code-inline">dog</code> з полями: 
+      <strong>name</strong>, <strong>age</strong>, <strong>breed</strong> (порода)
+    </p>
+
+    <!-- Code editor -->
+    <div class="code-editor">
+      <div class="code-editor-header">
+        <div class="code-editor-dots">
+          <span></span><span></span><span></span>
+        </div>
+        <span class="text-xs text-muted">script.js</span>
+      </div>
+      <div class="code-editor-body">
+        <textarea id="codeInput" spellcheck="false" placeholder="Пишіть код тут...">// Створіть об'єкт dog з полями:
+// name, age, breed (порода)
+
+const dog = {
+  
+};
+
+console.log(dog.name);</textarea>
+      </div>
+    </div>
+
+    <!-- Buttons row -->
+    <div class="practice-actions">
+      <button class="btn btn-success btn-sm">▶ Запустити</button>
+      <button class="btn btn-primary btn-sm">✅ Відправити</button>
+    </div>
+
+    <!-- Output -->
+    <div>
+      <p class="text-xs text-muted mb-sm font-medium">📤 Вивід:</p>
+      <div class="output-panel">
+        <span class="text-muted">Натисніть «Запустити» щоб побачити результат</span>
+      </div>
+    </div>
+
+    <!-- Error panel (simulated) -->
+    <div id="errorPanel" style="display: none;">
+      <div class="output-panel" style="border-color: rgba(248,113,113,0.3);">
+        <div class="output-error">
+          <strong>SyntaxError:</strong> Unexpected token '}'
+        </div>
+        <div class="text-sm mt-sm" style="color: var(--text-secondary);">
+          💡 <strong>Пояснення:</strong> Браузер зустрів дужку } в місці, де очікував ще дані. Перевір, чи є кома між полями об'єкта.
+        </div>
+      </div>
+    </div>
+
+    <!-- Hint -->
+    <div>
+      <button class="btn btn-ghost btn-sm w-full" id="hintBtn" onclick="toggleHint()" style="justify-content: flex-start;">
+        💡 Підказка
+      </button>
+      <div id="hintBox" class="hint-box" style="display: none;">
+        <strong>Підказка 1:</strong>
+        Об'єкт створюється так: <code class="code-inline">const dog = { }</code>. 
+        Всередині дужок пишемо поля через кому: <code class="code-inline">name: "Бєлка", age: 5</code>
+      </div>
+    </div>
+
+    <div class="attempt-counter">
+      Спроба 2 з 5
+    </div>
+  </div>
+
+</div>
+
+<!-- === BOTTOM BAR === -->
+<div class="learn-bottombar">
+  <button class="btn btn-ghost btn-sm">← Попередній крок</button>
+  <div class="bottombar-center">
+    <div class="progress" style="width: 150px;">
+      <div class="progress-bar" style="width: 43%;"></div>
+    </div>
+    <span>3 / 7</span>
+  </div>
+  <div class="flex gap-sm">
+    <button class="btn btn-ghost btn-sm" onclick="document.getElementById('helpDialog').showModal()">🆘 Потрібна допомога</button>
+    <button class="btn btn-primary btn-sm disabled">Наступний крок →</button>
+  </div>
+</div>
+
+<!-- === HELP DIALOG === -->
+<dialog id="helpDialog">
+  <div class="dialog-header">
+    <h3>🆘 Потрібна допомога</h3>
+    <p class="text-secondary text-sm">Крок 3: Створення об'єкта • Спроба 2</p>
+  </div>
+  <div>
+    <div class="form-group">
+      <label class="form-label">Що саме не зрозуміло?</label>
+      <textarea placeholder="Опишіть проблему..." rows="3"></textarea>
+    </div>
+    <p class="text-xs text-muted">
+      Ваш поточний код та спроби будуть автоматично додані до запиту
+    </p>
+  </div>
+  <div class="dialog-footer">
+    <button class="btn btn-ghost" onclick="document.getElementById('helpDialog').close()">Скасувати</button>
+    <button class="btn btn-primary" onclick="document.getElementById('helpDialog').close()">Відправити запит</button>
+  </div>
+</dialog>
+
+<script>
+  function selectRadio(option) {
+    const group = option.closest('.radio-group');
+    group.querySelectorAll('.radio-option').forEach(o => o.classList.remove('selected'));
+    option.classList.add('selected');
+    option.querySelector('input').checked = true;
+  }
+
+  function checkAnswer() {
+    const selected = document.querySelector('#checkpointRadio input:checked');
+    const result = document.getElementById('checkResult');
+    result.style.display = 'block';
+    if (selected && selected.value === 'рудий') {
+      result.innerHTML = '<span class="text-success">✅ Правильно! cat.color повертає значення поля color.</span>';
+    } else {
+      result.innerHTML = '<span class="text-error">❌ Спробуй ще. Пам\'ятай: cat.color читає значення поля «color».</span>';
+    }
+  }
+
+  function toggleHint() {
+    const box = document.getElementById('hintBox');
+    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+  }
+</script>
+
+</body>
+</html>

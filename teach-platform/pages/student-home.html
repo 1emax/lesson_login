@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SkillForge — ваші курси та прогрес навчання.">
+  <title>SkillForge — Мої курси</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* --- Student Home specifics --- */
+    .welcome-section {
+      margin-bottom: 0.5rem;
+    }
+    .welcome-section h1 {
+      font-size: 1.75rem;
+      margin-bottom: 0.25rem;
+    }
+    .welcome-section p {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .course-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius-lg);
+      padding: 1.75rem;
+      transition: all var(--transition);
+      display: flex;
+      gap: 1.5rem;
+      align-items: flex-start;
+    }
+    .course-card:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .course-icon {
+      font-size: 2.75rem;
+      flex-shrink: 0;
+      width: 64px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--accent-dim);
+      border-radius: var(--radius-md);
+    }
+
+    .course-info { flex: 1; min-width: 0; }
+    .course-info h3 {
+      font-size: 1.2rem;
+      margin-bottom: 0.5rem;
+    }
+    .course-meta {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 0.75rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+    .course-progress-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    .course-progress-row .progress { flex: 1; }
+    .course-progress-pct {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent-bright);
+      min-width: 40px;
+    }
+
+    .course-current {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      margin-bottom: 1rem;
+    }
+    .course-current .current-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+
+    .course-actions {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    /* Diagnostic CTA */
+    .diagnostic-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-accent);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      animation: pulseGlow 3s ease-in-out infinite;
+    }
+    .diagnostic-card .diag-icon {
+      font-size: 2rem;
+      flex-shrink: 0;
+    }
+    .diagnostic-card .diag-info { flex: 1; }
+    .diagnostic-card .diag-info h4 { margin-bottom: 0.25rem; }
+    .diagnostic-card .diag-info p { color: var(--text-secondary); font-size: 0.85rem; margin: 0; }
+
+    /* Achievements */
+    .achievements {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .achievement {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.45rem 0.85rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-full);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      transition: all var(--transition);
+    }
+    .achievement:hover {
+      border-color: var(--accent);
+      color: var(--text);
+      transform: translateY(-1px);
+    }
+    .achievement .ach-icon { font-size: 1rem; }
+
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text-bright);
+      margin-bottom: 1rem;
+    }
+
+    @media (max-width: 768px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .course-card { flex-direction: column; gap: 1rem; }
+    }
+    @media (max-width: 480px) {
+      .stats-grid { grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- === TOP BAR === -->
+<nav class="topbar">
+  <div class="topbar-content">
+    <div class="logo">🎯 SkillForge</div>
+
+    <div class="topbar-right">
+      <div class="lang-toggle">
+        <button class="active">UA</button>
+        <button>RU</button>
+      </div>
+
+      <div class="dropdown" id="profileDropdown">
+        <button class="dropdown-trigger" onclick="toggleDropdown('profileDropdown')">
+          <div class="avatar avatar-sm">МК</div>
+          <span>Маша</span>
+          <span style="font-size:0.7rem">▾</span>
+        </button>
+        <div class="dropdown-menu" id="profileMenu">
+          <button class="dropdown-item">👤 Профіль</button>
+          <button class="dropdown-item">⚙️ Налаштування</button>
+          <div class="dropdown-separator"></div>
+          <button class="dropdown-item" onclick="window.location.href='login.html'">🚪 Вийти</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- === MAIN CONTENT === -->
+<main class="page-content">
+  <div class="container" style="max-width: 960px;">
+
+    <!-- Welcome -->
+    <div class="welcome-section animate-slideUp">
+      <h1>Привіт, Маша! 👋</h1>
+      <p>Продовжуй навчання — ти на правильному шляху</p>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid mt-lg">
+      <div class="stat-card animate-slideUp stagger-1">
+        <div class="stat-icon">🔥</div>
+        <div class="stat-value">3</div>
+        <div class="stat-label">уроки поспіль</div>
+      </div>
+      <div class="stat-card animate-slideUp stagger-2">
+        <div class="stat-icon">⭐</div>
+        <div class="stat-value">14</div>
+        <div class="stat-label">частин завершено</div>
+      </div>
+      <div class="stat-card animate-slideUp stagger-3">
+        <div class="stat-icon">⏱</div>
+        <div class="stat-value">4.5</div>
+        <div class="stat-label">год цього тижня</div>
+      </div>
+      <div class="stat-card animate-slideUp stagger-4">
+        <div class="stat-icon">📈</div>
+        <div class="stat-value">72%</div>
+        <div class="stat-label">загальний прогрес</div>
+      </div>
+    </div>
+
+    <!-- Courses -->
+    <div class="section-title mt-xl">📚 Мої курси</div>
+
+    <div class="flex-col gap-lg">
+      <!-- Course 1: Python (active) -->
+      <div class="course-card animate-slideUp stagger-3">
+        <div class="course-icon">🐍</div>
+        <div class="course-info">
+          <h3>Python</h3>
+          <div class="course-progress-row">
+            <div class="progress">
+              <div class="progress-bar" style="width: 72%"></div>
+            </div>
+            <span class="course-progress-pct">72%</span>
+          </div>
+          <div class="course-current">
+            <span class="current-dot"></span>
+            <span>Тема 5: Додатки з Tkinter</span>
+          </div>
+          <div class="course-meta">
+            <span>18 з 25 частин</span>
+            <span>•</span>
+            <span>Останній вхід: 2 години тому</span>
+          </div>
+          <div class="course-actions">
+            <a href="learning-screen.html" class="btn btn-primary">Продовжити →</a>
+            <button class="btn btn-ghost btn-sm">Всі теми</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Course 2: Web Front-end (early) -->
+      <div class="course-card animate-slideUp stagger-4" style="border-left-color: #34d399;">
+        <div class="course-icon" style="background: var(--success-dim);">🌐</div>
+        <div class="course-info">
+          <h3>Web Front-end</h3>
+          <div class="course-progress-row">
+            <div class="progress">
+              <div class="progress-bar" style="width: 15%; background: linear-gradient(90deg, #34d399, #2dd4bf);"></div>
+            </div>
+            <span class="course-progress-pct" style="color: var(--success);">15%</span>
+          </div>
+          <div class="course-current">
+            <span class="current-dot" style="background: var(--success);"></span>
+            <span>Тема 2: CSS Основи</span>
+          </div>
+          <div class="course-meta">
+            <span>3 з 20 частин</span>
+            <span>•</span>
+            <span>Останній вхід: вчора</span>
+          </div>
+          <div class="course-actions">
+            <a href="learning-screen.html" class="btn btn-primary" style="background: var(--success); border-color: var(--success);">Продовжити →</a>
+            <button class="btn btn-ghost btn-sm">Всі теми</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Diagnostic CTA -->
+    <div class="mt-xl">
+      <div class="diagnostic-card animate-slideUp stagger-5">
+        <div class="diag-icon">🧪</div>
+        <div class="diag-info">
+          <h4>Доступна діагностика: Python — Змінні та функції</h4>
+          <p>Швидка перевірка перед наступною темою. Допоможе вчителю дати правильні завдання.</p>
+        </div>
+        <button class="btn btn-secondary">Пройти (5 хв)</button>
+      </div>
+    </div>
+
+    <!-- Achievements -->
+    <div class="mt-xl">
+      <div class="section-title">🏆 Досягнення</div>
+      <div class="achievements">
+        <div class="achievement animate-fadeIn stagger-1">
+          <span class="ach-icon">🏅</span>
+          <span>Перший об'єкт</span>
+        </div>
+        <div class="achievement animate-fadeIn stagger-2">
+          <span class="ach-icon">💪</span>
+          <span>Ніколи не здаюсь</span>
+        </div>
+        <div class="achievement animate-fadeIn stagger-3">
+          <span class="ach-icon">⚡</span>
+          <span>Швидкий старт</span>
+        </div>
+        <div class="achievement animate-fadeIn stagger-4">
+          <span class="ach-icon">🔥</span>
+          <span>3 уроки поспіль</span>
+        </div>
+        <div class="achievement animate-fadeIn stagger-5">
+          <span class="ach-icon">🎯</span>
+          <span>Точне попадання</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+  function toggleDropdown(dropdownId) {
+    const menu = document.querySelector('#' + dropdownId + ' .dropdown-menu');
+    menu.classList.toggle('open');
+  }
+
+  // Close dropdown on outside click
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('.dropdown-menu.open').forEach(menu => {
+      if (!menu.closest('.dropdown').contains(e.target)) {
+        menu.classList.remove('open');
+      }
+    });
+  });
+
+  // Language toggle
+  document.querySelectorAll('.lang-toggle').forEach(toggle => {
+    toggle.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        toggle.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+  });
+</script>
+
+</body>
+</html>

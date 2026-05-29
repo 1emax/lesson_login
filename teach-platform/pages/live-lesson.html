@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SkillForge — живий урок, моніторинг учнів у реальному часі.">
+  <title>SkillForge — Живий урок</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* --- Live Lesson specifics --- */
+    .lesson-topbar {
+      background: rgba(6, 9, 15, 0.92);
+    }
+    .lesson-timer {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--accent-bright);
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.05em;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .lesson-timer .live-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--success);
+      animation: pulse-dot 1.5s ease-in-out infinite;
+    }
+    .lesson-timer .live-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--success);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* Quick stats bar */
+    .quick-stats {
+      display: flex;
+      gap: 1.25rem;
+      padding: 0.75rem 1.5rem;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+      position: fixed;
+      top: var(--topbar-height);
+      left: 0;
+      right: 0;
+      z-index: 50;
+    }
+    .quick-stat {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .quick-stat--active { color: var(--success); }
+    .quick-stat--stuck { color: var(--error); }
+    .quick-stat--idle { color: var(--text-muted); }
+    .quick-stat--help { color: var(--error); animation: pulse-badge 1.5s ease-in-out infinite; }
+
+    .lesson-content {
+      padding-top: calc(var(--topbar-height) + 48px + 1.5rem);
+      padding-bottom: 2rem;
+    }
+
+    /* Main layout: cards + sidebar */
+    .lesson-layout {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    /* Student cards grid */
+    .students-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1rem;
+    }
+
+    .student-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      transition: all var(--transition);
+      animation: slideUp 0.3s ease both;
+    }
+    .student-card:hover {
+      border-color: var(--border-hover);
+      box-shadow: var(--shadow-md);
+    }
+
+    .student-card--help {
+      border-color: rgba(248, 113, 113, 0.4);
+      background: rgba(248, 113, 113, 0.04);
+      animation: pulse-border 2s ease-in-out infinite, slideUp 0.3s ease both;
+    }
+    .student-card--stuck {
+      border-color: rgba(251, 191, 36, 0.3);
+      background: rgba(251, 191, 36, 0.03);
+    }
+    .student-card--slow {
+      border-color: rgba(251, 191, 36, 0.15);
+    }
+    .student-card--done {
+      border-color: rgba(96, 165, 250, 0.2);
+      opacity: 0.75;
+    }
+    .student-card--idle {
+      opacity: 0.6;
+    }
+
+    @keyframes pulse-border {
+      0%, 100% { border-color: rgba(248, 113, 113, 0.4); box-shadow: none; }
+      50% { border-color: rgba(248, 113, 113, 0.6); box-shadow: 0 0 15px rgba(248, 113, 113, 0.1); }
+    }
+
+    .student-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+    }
+    .student-identity {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .student-name { font-weight: 700; font-size: 0.95rem; }
+
+    .student-location {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.5rem;
+    }
+
+    .student-stats {
+      display: flex;
+      gap: 1rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 0.5rem;
+    }
+    .student-stats span {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .student-error {
+      font-size: 0.8rem;
+      padding: 0.5rem 0.75rem;
+      background: var(--error-dim);
+      border-radius: var(--radius-sm);
+      color: var(--error);
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.35rem;
+    }
+
+    .student-code-preview {
+      background: var(--bg-code);
+      border-radius: var(--radius-sm);
+      padding: 0.5rem 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.75rem;
+      overflow: hidden;
+      max-height: 60px;
+      line-height: 1.5;
+    }
+
+    .student-card-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    /* Help panel sidebar */
+    .help-panel {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      position: sticky;
+      top: calc(var(--topbar-height) + 48px + 1.5rem);
+    }
+    .help-panel h3 {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      font-size: 1rem;
+    }
+    .help-request {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      margin-bottom: 1rem;
+      background: rgba(248, 113, 113, 0.03);
+    }
+    .help-request-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+    .help-student-msg {
+      background: var(--bg-input);
+      border-radius: var(--radius-sm);
+      padding: 0.6rem 0.75rem;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.75rem;
+      border-left: 2px solid var(--text-muted);
+    }
+
+    /* Error pattern summary */
+    .error-patterns {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      margin-top: 1rem;
+    }
+    .error-pattern-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.5rem 0;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border);
+    }
+    .error-pattern-item:last-child { border-bottom: none; }
+    .error-pattern-count {
+      background: var(--error-dim);
+      color: var(--error);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.2rem 0.5rem;
+      border-radius: var(--radius-full);
+      min-width: 24px;
+      text-align: center;
+    }
+
+    @media (max-width: 1100px) {
+      .lesson-layout { grid-template-columns: 1fr; }
+      .help-panel { position: static; }
+      .students-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 700px) {
+      .students-grid { grid-template-columns: 1fr; }
+      .quick-stats { gap: 0.75rem; flex-wrap: wrap; padding: 0.5rem 1rem; }
+      .lesson-timer { font-size: 1.2rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- === TOP BAR === -->
+<nav class="topbar lesson-topbar">
+  <div class="topbar-content">
+    <div class="flex items-center gap-md">
+      <a href="teacher-dashboard.html" class="btn btn-ghost btn-sm">← Завершити</a>
+      <span class="text-secondary font-medium">🐍 Python — Група А</span>
+    </div>
+
+    <div class="lesson-timer">
+      <span class="live-dot"></span>
+      <span id="timerDisplay">00:47:32</span>
+      <span class="live-label">Урок йде</span>
+    </div>
+
+    <div class="flex items-center gap-sm">
+      <button class="btn btn-warning btn-sm" onclick="document.getElementById('repairDialog').showModal()">⚡ Ремонтний раунд</button>
+      <button class="btn btn-ghost btn-sm">📊 Підсумок</button>
+    </div>
+  </div>
+</nav>
+
+<!-- === QUICK STATS BAR === -->
+<div class="quick-stats">
+  <div class="quick-stat quick-stat--active">🟢 5 активних</div>
+  <div class="quick-stat quick-stat--stuck">🔴 2 застрягли</div>
+  <div class="quick-stat quick-stat--idle">⚪ 1 неактивний</div>
+  <div class="quick-stat quick-stat--help">🆘 1 запит допомоги</div>
+</div>
+
+<!-- === MAIN CONTENT === -->
+<main class="lesson-content">
+  <div class="container-wide">
+    <div class="lesson-layout">
+
+      <!-- LEFT: Student Cards -->
+      <div>
+        <div class="students-grid">
+
+          <!-- Card 1: HELP REQUESTED (highest priority) -->
+          <div class="student-card student-card--help" style="animation-delay: 0s;">
+            <div class="student-card-header">
+              <div class="student-identity">
+                <div class="avatar avatar-md" style="background: linear-gradient(135deg, #f87171, #ef4444);">ПК</div>
+                <span class="student-name">Петро</span>
+              </div>
+              <div class="state-badge state-badge--help">🆘 Потрібна допомога</div>
+            </div>
+            <div class="student-location">Частина 3, Крок 2: Створення об'єкта</div>
+            <div class="student-stats">
+              <span>⏱ 18 хв на кроці</span>
+              <span>📝 5 спроб</span>
+            </div>
+            <div class="student-error">
+              <span>❌</span>
+              <div>
+                <div><strong>SyntaxError:</strong> Unexpected token</div>
+                <div style="color: var(--text-secondary); font-size: 0.75rem; margin-top: 0.15rem;">→ Пропущена кома в об'єкті</div>
+              </div>
+            </div>
+            <div class="student-code-preview">
+const dog = {
+  name: "Бєлка"
+  age: 5      <span style="color: var(--error);">// ← тут нема коми</span>
+}</div>
+            <div class="student-card-actions">
+              <button class="btn btn-primary btn-sm">Відповісти</button>
+              <button class="btn btn-ghost btn-sm">Переглянути код</button>
+            </div>
+          </div>
+
+          <!-- Card 2: STUCK -->
+          <div class="student-card student-card--stuck" style="animation-delay: 0.05s;">
+            <div class="student-card-header">
+              <div class="student-identity">
+                <div class="avatar avatar-md" style="background: linear-gradient(135deg, #fbbf24, #f59e0b);">ОС</div>
+                <span class="student-name">Оля</span>
+              </div>
+              <div class="state-badge state-badge--stuck">🔴 Застрягла</div>
+            </div>
+            <div class="student-location">Частина 3, Крок 1: Читання властивостей</div>
+            <div class="student-stats">
+              <span>⏱ 12 хв</span>
+              <span>📝 4 спроби</span>
+            </div>
+            <div class="student-error">
+              <span>❌</span>
+              <span>undefined is not a function</span>
+            </div>
+            <div class="student-card-actions">
+              <button class="btn btn-secondary btn-sm">Допомогти</button>
+              <button class="btn btn-ghost btn-sm">Код</button>
+            </div>
+          </div>
+
+          <!-- Card 3: SLOW -->
+          <div class="student-card student-card--slow" style="animation-delay: 0.1s;">
+            <div class="student-card-header">
+              <div class="student-identity">
+                <div class="avatar avatar-md" style="background: linear-gradient(135deg, #a78bfa, #7c3aed);">ДМ</div>
+                <span class="student-name">Діма</span>
+              </div>
+              <div class="state-badge state-badge--slow">🟡 Повільно</div>
+            </div>
+            <div class="student-location">Частина 2, Крок 5: Зміна значень</div>
+            <div class="student-stats">
+              <span>⏱ 8 хв</span>
+              <span>📝 2 спроби</span>
+            </div>
+            <div class="student-card-actions">
+              <button class="btn btn-ghost btn-sm">Переглянути</button>
+            </div>
+          </div>
+
+          <!-- Card 4: ACTIVE -->
+          <div class="student-card" style="animation-delay: 0.15s;">
+            <div class="student-card-header">
+              <div class="student-identity">
+                <div class="avatar avatar-md">МК</div>
+                <span class="student-name">Маша</span>
+              </div>
+              <div class="state-badge state-badge--active">🟢 Активна</div>
+            </div>
+            <div class="student-location">Частина 3, Крок 4: Метод об'єкта</div>
+            <div class="student-stats">
+              <span>⏱ 3 хв</span>
+              <span>📝 1 спроба</span>
+            </div>
+          </div>
+
+          <!-- Card 5: ACTIVE -->
+          <div class="student-card" style="animation-delay: 0.2s;">
+            <div class="student-card-header">
+              <div class="student-identity">
+                <div class="avatar avatar-md" style="background: linear-gradient(135deg, #34d399, #10b981);">СЛ</div>
+                <span class="student-name">Сашко</span>
+              </div>
+              <div class="state-badge state-badge--active">🟢 Активний</div>
+            </div>
+            <div class="student-location">Частина 3, Крок 3</div>
+            <div class="student-stats">
+              <span>⏱ 5 хв</span>
+              <span>📝 2 спроби</span>
+            </div>
+          </div>
+
+          <!-- Card 6: ACTIVE -->
+          <div class="student-card" style="animation-delay: 0.25s;">
+            <div class="student-card-header">
+              <div class="student-identity">
+                <div class="avatar avatar-md" style="background: linear-gradient(135deg, #60a5fa, #3b82f6);">НВ</div>
+                <span class="student-name">Настя</span>
+              </div>
+              <div class="state-badge state-badge--active">🟢 Активна</div>
+            </div>
+            <div class="student-location">Частина 3, Крок 2</div>
+            <div class="student-stats">
+              <span>⏱ 4 хв</span>
+              <span>📝 1 спроба</span>
+            </div>
+          </div>
+
+          <!-- Card 7: IDLE -->
+          <div class="student-card student-card--idle" style="animation-delay: 0.3s;">
+            <div class="student-card-header">
+              <div class="student-identity">
+                <div class="avatar avatar-md" style="background: linear-gradient(135deg, #64748b, #475569);">ОП</div>
+                <span class="student-name">Олег</span>
+              </div>
+              <div class="state-badge state-badge--idle">⚪ Неактивний</div>
+            </div>
+            <div class="student-location">Частина 2, Крок 3</div>
+            <div class="student-stats">
+              <span>⏱ 6 хв без дій</span>
+            </div>
+            <div class="student-card-actions">
+              <button class="btn btn-secondary btn-sm">Перевірити</button>
+            </div>
+          </div>
+
+          <!-- Card 8: DONE -->
+          <div class="student-card student-card--done" style="animation-delay: 0.35s;">
+            <div class="student-card-header">
+              <div class="student-identity">
+                <div class="avatar avatar-md" style="background: linear-gradient(135deg, #818cf8, #6366f1);">АБ</div>
+                <span class="student-name">Аня</span>
+              </div>
+              <div class="state-badge state-badge--done">🔵 Завершила</div>
+            </div>
+            <div class="student-location">Частина 3 завершена ✅</div>
+            <div class="student-stats">
+              <span>Розширене завдання доступне</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Error Patterns -->
+        <div class="error-patterns">
+          <h4 class="text-sm font-semibold text-muted mb-sm">📊 Часті помилки зараз</h4>
+          <div class="error-pattern-item">
+            <span class="error-pattern-count">3</span>
+            <span>пропущена кома в об'єкті</span>
+          </div>
+          <div class="error-pattern-item">
+            <span class="error-pattern-count">2</span>
+            <span>undefined variable</span>
+          </div>
+          <div class="error-pattern-item">
+            <span class="error-pattern-count">1</span>
+            <span>функція не викликана</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Help Panel -->
+      <div class="help-panel">
+        <h3>🆘 Запити допомоги <span class="badge badge-error">1</span></h3>
+
+        <div class="help-request">
+          <div class="help-request-header">
+            <div class="flex items-center gap-sm">
+              <div class="avatar avatar-sm" style="background: linear-gradient(135deg, #f87171, #ef4444);">ПК</div>
+              <div>
+                <div class="font-semibold text-sm">Петро</div>
+                <div class="text-xs text-muted">Створення об'єкта • 5 хв тому</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="help-student-msg">
+            Не розумію чому помилка з комою
+          </div>
+
+          <div class="text-xs text-muted mb-sm font-medium">Код учня:</div>
+          <div class="student-code-preview" style="max-height: none; margin-bottom: 1rem;">
+const dog = {
+  name: "Бєлка"
+  age: 5
+  breed: "Хаскі"
+}</div>
+
+          <div class="form-group" style="margin-bottom: 0.75rem;">
+            <textarea placeholder="Написати відповідь..." rows="3" style="font-size: 0.85rem;"></textarea>
+          </div>
+
+          <div class="flex gap-sm">
+            <button class="btn btn-primary btn-sm w-full">Відправити відповідь</button>
+          </div>
+          <a href="#" class="text-xs text-accent mt-sm" style="display: block; text-align: center;">Переглянути повний код →</a>
+        </div>
+
+        <!-- Resolved help -->
+        <div class="text-xs text-muted mt-lg mb-sm font-medium">Вирішені раніше:</div>
+        <div style="padding: 0.5rem 0; border-bottom: 1px solid var(--border); font-size: 0.8rem; color: var(--text-muted);">
+          ✅ <strong style="color:var(--text-secondary);">Маша</strong> — «що таке const» — 30 хв тому
+        </div>
+        <div style="padding: 0.5rem 0; font-size: 0.8rem; color: var(--text-muted);">
+          ✅ <strong style="color:var(--text-secondary);">Діма</strong> — «console.log не працює» — 40 хв тому
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<!-- === STOP & REPAIR DIALOG === -->
+<dialog id="repairDialog">
+  <div class="dialog-header">
+    <h3>⚡ Ремонтний раунд</h3>
+    <p class="text-secondary text-sm">Зупинити поточну роботу і запустити мікро-практику для всієї групи</p>
+  </div>
+
+  <div>
+    <div class="form-group">
+      <label class="form-label">Виберіть навичку для ремонту</label>
+      <select>
+        <option value="">Виберіть навичку...</option>
+        <option value="vars">Змінні</option>
+        <option value="functions">Виклик функцій</option>
+        <option value="objects" selected>Властивості об'єкта</option>
+        <option value="commas">Синтаксис коми</option>
+      </select>
+    </div>
+
+    <div class="card mb-md" style="background: var(--bg-tertiary); padding: 1rem;">
+      <div class="flex items-center gap-sm mb-sm">
+        <span>📋</span>
+        <span class="text-sm font-semibold">Що станеться:</span>
+      </div>
+      <ul style="padding-left: 1.25rem; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.8;">
+        <li>Учні отримають 5 мікро-завдань</li>
+        <li>Орієнтовний час: 3-5 хвилин</li>
+        <li>Ви побачите результати в реальному часі</li>
+        <li>Після проходження — повернення до проекту</li>
+      </ul>
+    </div>
+
+    <div class="banner banner-info" style="font-size: 0.8rem;">
+      <span>💡</span>
+      <span>Це не покарання — це швидке розблокування. Учні побачать це як «розблокуй наступний крок»</span>
+    </div>
+  </div>
+
+  <div class="dialog-footer">
+    <button class="btn btn-ghost" onclick="document.getElementById('repairDialog').close()">Скасувати</button>
+    <button class="btn btn-warning" onclick="document.getElementById('repairDialog').close()">🚀 Запустити</button>
+  </div>
+</dialog>
+
+<script>
+  // Simulated timer
+  let seconds = 47 * 60 + 32;
+  function updateTimer() {
+    seconds++;
+    const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
+    const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+    const s = String(seconds % 60).padStart(2, '0');
+    document.getElementById('timerDisplay').textContent = `${h}:${m}:${s}`;
+  }
+  setInterval(updateTimer, 1000);
+</script>
+
+</body>
+</html>

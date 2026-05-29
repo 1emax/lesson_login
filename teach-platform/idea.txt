@@ -1,0 +1,22 @@
+I`m teacher in teenagers coding online school
+Usually I teach groups (1 lesson - 1 group at time), sometimes - individually
+Some pupils do faster, some - need more practice
+But platform where I teach them - is bad. It has text lessons, but bad for practicing and working when pupils have different speed/troubles
+
+Now i have 2 areas - python and web (front-end) coding.
+Python main themes - alhoritms (block-scheme, what is python, while/for/else), code basics (sintax, files read, data types, etc), apps with windows (tkinter), telegram bot creating, game creating with pygame, data analysis and saving, cryptography, creating web apps with Flask
+Web coding themes - html + css basics, Prototypes creating with Figma, Landing page creating (css, flex, iframes), graphical design and vector graphics (PhotoPea,AI for images creating), Javascript, publishing in the Internet and SEO optimisation and analysis, Own e-commerce website with Vue (cli and html), self-management
+
+Also I wanna experiment with competitions (in group, if not individual).
+
+So I see it as platform where student will have own pages and where I can set which programming is pupil learning, check what I know that already good and see what pupil doing currently and where he has problems and even notifications (if pupil will click for certain part learning practice) so I can give text with answer for notification or even generate it with AI
+Any progress of student is stored.
+
+I see it as I add programming language for learning and what i think should be covered in each theme. Then AI will think about first theme and proposing how it will be, i can make corrections and also unlimited regenerations by ai(with and without my comments). When I agree - AI will split it by parts and also can regenerate/edit each part. After it`s done - we will work with next theme and so on.
+As I see - for each part is important to have good explanation and examples (maybe with generated visuals/images also), and place for practice (with verification and showing problems from code native compiler and from tests) for each small part
+
+So, for example at lesson i`m giving pupils link to the app, they register by email and password (without verification), I apply them as admin and set programming language and mark progress
+So pupil can start where he/she ended progress or trying to do old parts. When will finish with one - next will be opened. 
+
+Main stack for target app - nest.js + vue (other - as you decide, for example python students may want run their code in server backend sandboxes)
+UI language - ukrainian and russian (user/teacher can switch personally). Default - Ukrainian. Model - gemini 3.5 flash with structured output
