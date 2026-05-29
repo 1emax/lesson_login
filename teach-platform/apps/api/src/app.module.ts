@@ -6,8 +6,19 @@ import { ProgressModule } from "./progress/progress.module";
 import { PromptsModule } from "./prompts/prompts.module";
 import { StudentsModule } from "./students/students.module";
 
+import { PrismaModule } from "./prisma/prisma.module";
+import { AuthModule } from './auth/auth.module';
+
 @Module({
-  imports: [StudentsModule, CoursesModule, ProgressModule, LessonsModule, HelpModule, PromptsModule]
+  imports: [
+    PrismaModule,
+    StudentsModule, 
+    CoursesModule, 
+    ProgressModule, 
+    LessonsModule, 
+    HelpModule, 
+    PromptsModule, AuthModule
+  ]
 })
 export class AppModule {}
 

@@ -13,15 +13,15 @@ export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: "/", redirect: "/login" },
-    { path: "/login", component: LoginView },
-    { path: "/student", component: StudentHomeView },
-    { path: "/student/course/python", component: CourseView },
-    { path: "/student/learn/objects-create", component: LearningView },
-    { path: "/teacher", component: TeacherDashboardView },
-    { path: "/teacher/lesson/group-python-a", component: LiveLessonView },
-    { path: "/teacher/watch/petro", component: WatchStudentView },
-    { path: "/teacher/homework", component: HomeworkView },
-    { path: "/teacher/analytics/ai", component: AiAnalyticsView }
+    { path: "/login", component: LoginView, meta: { layout: 'auth' } },
+    { path: "/student", component: StudentHomeView, meta: { layout: 'app' } },
+    { path: "/student/course/python", component: CourseView, meta: { layout: 'app' } },
+    { path: "/student/learn/objects-create", component: LearningView, meta: { layout: 'app' } },
+    { path: "/teacher", component: TeacherDashboardView, meta: { layout: 'app' } },
+    { path: "/teacher/lesson/group-python-a", component: LiveLessonView, meta: { layout: 'app' } },
+    { path: "/teacher/watch/petro", component: WatchStudentView, meta: { layout: 'app' } },
+    { path: "/teacher/homework", component: HomeworkView, meta: { layout: 'app' } },
+    { path: "/teacher/analytics/ai", component: AiAnalyticsView, meta: { layout: 'app' } }
   ],
   scrollBehavior: () => ({ top: 0 })
 });

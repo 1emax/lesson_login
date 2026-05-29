@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+}
+
+enum ProgressStatus {
+  LOCKED
+  PENDING_UNLOCK
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+model User {
+  id             String    @id @default(uuid())
+  name           String
+  email          String    @unique
+  role           Role      @default(STUDENT)
+  avatarInitials String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  progress       PartProgress[]
+  unlockRequests UnlockRequest[]
+}
+
+model Course {
+  id          String   @id @default(uuid())
+  title       String
+  icon        String?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  themes      Theme[]
+}
+
+model Theme {
+  id        String   @id @default(uuid())
+  title     String
+  order     Int
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  parts     CoursePart[]
+}
+
+model CoursePart {
+  id         String   @id @default(uuid())
+  title      String
+  order      Int
+  stepsCount Int      @default(0)
+  themeId    String
+  theme      Theme    @relation(fields: [themeId], references: [id])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  progress   PartProgress[]
+  requests   UnlockRequest[]
+}
+
+model PartProgress {
+  id        String         @id @default(uuid())
+  status    ProgressStatus @default(LOCKED)
+  userId    String
+  partId    String
+  
+  user      User           @relation(fields: [userId], references: [id])
+  part      CoursePart     @relation(fields: [partId], references: [id])
+
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([userId, partId])
+}
+
+model UnlockRequest {
+  id        String   @id @default(uuid())
+  userId    String
+  partId    String
+  status    String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  
+  user      User       @relation(fields: [userId], references: [id])
+  part      CoursePart @relation(fields: [partId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

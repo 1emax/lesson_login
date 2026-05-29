@@ -1,118 +1,137 @@
+<script setup lang="ts">
+import { useAuthStore } from '@/stores/auth';
+import { useCourseStore } from '@/stores/course';
+import BaseCard from '@/components/ui/BaseCard.vue';
+import BaseButton from '@/components/ui/BaseButton.vue';
+import ProgressBar from '@/components/ui/ProgressBar.vue';
+import { Flame, Star, Clock, TrendingUp } from '@lucide/vue';
+import { useRouter } from 'vue-router';
+
+const authStore = useAuthStore();
+const courseStore = useCourseStore();
+const router = useRouter();
+
+const navigateToCourse = () => {
+  router.push('/student/course/python');
+};
+</script>
+
 <template>
-  <div class="page">
-    <AppTopbar role="student" />
-    <main class="container stack-lg home-content">
-      <header class="stack">
-        <h1>{{ t("student.welcome") }}</h1>
-        <p class="secondary">Продовжуй проектний шлях. Сьогодні головна ціль — об'єкти без перевантаження.</p>
-      </header>
+  <div class="container mt-xl">
+    <!-- Welcome Section -->
+    <div class="mb-lg">
+      <h1 class="mb-sm">Привіт, {{ authStore.user?.name.split(' ')[0] || 'Студент' }}! 👋</h1>
+      <p class="text-secondary text-lg">Продовжуй навчання — ти на правильному шляху.</p>
+    </div>
 
-      <section class="grid-4">
-        <StatCard :icon="Flame" value="3" label="уроки поспіль" />
-        <StatCard :icon="Star" value="14" label="частин завершено" />
-        <StatCard :icon="Clock3" value="4.5" label="год цього тижня" />
-        <StatCard :icon="TrendingUp" value="72%" label="загальний прогрес" />
-      </section>
+    <!-- Stats Row -->
+    <div class="grid-4 mb-xl">
+      <BaseCard class="stat-card">
+        <Flame class="stat-icon text-warning mb-sm" :size="28" />
+        <div class="stat-value">3</div>
+        <div class="stat-label">дні поспіль</div>
+      </BaseCard>
+      
+      <BaseCard class="stat-card">
+        <Star class="stat-icon text-accent mb-sm" :size="28" />
+        <div class="stat-value">14</div>
+        <div class="stat-label">частин пройдено</div>
+      </BaseCard>
 
-      <section>
-        <div class="section-title">
-          <h2>{{ t("student.courses") }}</h2>
-        </div>
-        <div class="stack">
-          <article v-for="course in appStore.courses" :key="course.id" class="card card--accent course-card">
-            <div class="card__body course-card__body">
-              <div class="course-icon">{{ course.icon }}</div>
-              <div class="stack course-main">
-                <div>
-                  <h3>{{ course.title }}</h3>
-                  <p class="secondary">Поточна тема: {{ course.currentTheme }}</p>
-                </div>
-                <div class="course-progress">
-                  <ProgressBar :value="course.progressPercent" />
-                  <strong>{{ course.progressPercent }}%</strong>
-                </div>
-                <p class="muted">{{ course.completedParts }} з {{ course.totalParts }} частин</p>
-                <RouterLink class="btn btn--primary" :to="course.id === 'python' ? '/student/course/python' : '/student/learn/objects-create'">
-                  <Play :size="16" />
-                  {{ t("student.continue") }}
-                </RouterLink>
-              </div>
-            </div>
-          </article>
-        </div>
-      </section>
+      <BaseCard class="stat-card">
+        <Clock class="stat-icon text-info mb-sm" :size="28" />
+        <div class="stat-value">4.5</div>
+        <div class="stat-label">год цього тижня</div>
+      </BaseCard>
 
-      <section class="grid-2">
-        <article class="card">
-          <div class="card__body stack">
-            <span class="badge badge--warning">{{ t("student.diagnostic") }}</span>
-            <h2>Змінні, функції, об'єкти</h2>
-            <p class="secondary">5 коротких питань перед наступним уроком. Це не контрольна, а карта для вчителя.</p>
-            <RouterLink class="btn btn--secondary" to="/student/learn/objects-create">Пройти 5 хв</RouterLink>
+      <BaseCard class="stat-card">
+        <TrendingUp class="stat-icon text-success mb-sm" :size="28" />
+        <div class="stat-value">72%</div>
+        <div class="stat-label">загальний прогрес</div>
+      </BaseCard>
+    </div>
+
+    <!-- Main Content: Course Cards -->
+    <h2 class="mb-md">Мої курсу</h2>
+    <div class="grid-2">
+      <!-- Active Course -->
+      <BaseCard interactive statusLine="accent" @click="navigateToCourse">
+        <div class="flex-between mb-md">
+          <div class="flex items-center gap-sm">
+            <span class="text-xl">{{ courseStore.courseData.icon }}</span>
+            <h3 class="m-0">{{ courseStore.courseData.title }}</h3>
           </div>
-        </article>
-        <article class="card">
-          <div class="card__body stack">
-            <span class="badge badge--accent">{{ t("student.homework") }}</span>
-            <h2>Об'єкти після уроку</h2>
-            <p class="secondary">5 групових задач і коротка індивідуальна практика для впевненості.</p>
-            <RouterLink class="btn btn--secondary" to="/teacher/homework">Переглянути приклад</RouterLink>
+          <span class="text-xs text-muted">2 години тому</span>
+        </div>
+        
+        <p class="text-secondary mb-md">Поточна: Тема 2 — Об'єкти</p>
+        
+        <div class="mb-lg">
+          <div class="flex-between mb-xs">
+            <span class="text-xs text-muted">Прогрес курсу</span>
+            <span class="text-xs text-accent font-bold">72%</span>
           </div>
-        </article>
-      </section>
-    </main>
+          <ProgressBar :progress="72" size="sm" />
+        </div>
+
+        <BaseButton block @click.stop="navigateToCourse">Продовжити →</BaseButton>
+      </BaseCard>
+
+      <!-- New Course Idea -->
+      <BaseCard interactive>
+        <div class="flex-between mb-md">
+          <div class="flex items-center gap-sm">
+            <span class="text-xl">🌐</span>
+            <h3 class="m-0">Web Front-end</h3>
+          </div>
+          <span class="text-xs text-muted">Новий</span>
+        </div>
+        
+        <p class="text-secondary mb-md">Основи HTML, CSS та створення перших сайтів.</p>
+        
+        <div class="mb-lg">
+          <div class="flex-between mb-xs">
+            <span class="text-xs text-muted">Прогрес курсу</span>
+            <span class="text-xs font-bold">0%</span>
+          </div>
+          <ProgressBar :progress="0" size="sm" />
+        </div>
+
+        <BaseButton block variant="secondary">Почати курс</BaseButton>
+      </BaseCard>
+    </div>
   </div>
 </template>
 
-<script setup lang="ts">
-import { Clock3, Flame, Play, Star, TrendingUp } from "@lucide/vue";
-import AppTopbar from "@/components/AppTopbar.vue";
-import ProgressBar from "@/components/ProgressBar.vue";
-import StatCard from "@/components/StatCard.vue";
-import { useI18n } from "@/composables/useI18n";
-import { useAppStore } from "@/stores/app";
-
-const appStore = useAppStore();
-const { t } = useI18n();
-</script>
-
 <style scoped>
-.home-content {
-  padding: 28px 0;
+.stat-card {
+  padding: 1.25rem;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
 }
 
-.course-card__body {
-  display: flex;
-  gap: 20px;
-  align-items: flex-start;
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), #c084fc);
+  opacity: 0.6;
 }
 
-.course-icon {
-  width: 64px;
-  height: 64px;
-  border-radius: var(--radius-md);
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  background: var(--accent-dim);
-  color: var(--accent-bright);
-  font-weight: 900;
+.stat-value {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--text-bright);
+  line-height: 1;
+  margin-bottom: 0.25rem;
 }
 
-.course-main {
-  flex: 1;
-}
-
-.course-progress {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 12px;
-  align-items: center;
-}
-
-@media (max-width: 640px) {
-  .course-card__body {
-    flex-direction: column;
-  }
+.stat-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
 }
 </style>

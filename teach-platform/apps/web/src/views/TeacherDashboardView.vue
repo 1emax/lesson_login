@@ -1,119 +1,163 @@
+<script setup lang="ts">
+import { useAuthStore } from '@/stores/auth';
+import { useCourseStore } from '@/stores/course';
+import BaseCard from '@/components/ui/BaseCard.vue';
+import BaseButton from '@/components/ui/BaseButton.vue';
+import { Users, Bell, BookOpen, Check, Clock } from '@lucide/vue';
+import { useRouter } from 'vue-router';
+
+const authStore = useAuthStore();
+const courseStore = useCourseStore();
+const router = useRouter();
+
+const navigateToLiveLesson = () => {
+  router.push('/teacher/lesson/group-python-a');
+};
+
+const handleApproveUnlock = (partId: string) => {
+  courseStore.teacherApproveUnlock(partId);
+};
+</script>
+
 <template>
-  <div class="page">
-    <AppTopbar role="teacher" />
-    <main class="container-wide dashboard-content stack-lg">
-      <header class="section-title">
-        <div>
-          <h1>{{ t("teacher.dashboard") }}</h1>
-          <p class="secondary">Фокус: хто потребує уваги, які навички слабкі, що робити далі.</p>
-        </div>
-        <RouterLink class="btn btn--primary" to="/teacher/lesson/group-python-a">
-          <Play :size="16" />
-          {{ t("teacher.startLesson") }}
-        </RouterLink>
-      </header>
+  <div class="container mt-xl">
+    <!-- Welcome Section -->
+    <div class="mb-lg">
+      <h1 class="mb-sm">Панель Вчителя</h1>
+      <p class="text-secondary text-lg">Вітаємо, {{ authStore.user?.name || 'Вчитель' }}. У вас 1 запит на перевірку.</p>
+    </div>
 
-      <section class="grid-4">
-        <StatCard :icon="Users" value="24" label="учні" />
-        <StatCard :icon="Circle" value="18" label="онлайн зараз" />
-        <StatCard :icon="LifeBuoy" value="3" label="запити допомоги" />
-        <StatCard :icon="CalendarDays" value="5" label="уроків цього тижня" />
-      </section>
+    <!-- Stats Row -->
+    <div class="grid-3 mb-xl">
+      <BaseCard class="stat-card">
+        <Users class="stat-icon text-accent mb-sm" :size="28" />
+        <div class="stat-value">24</div>
+        <div class="stat-label">Студентів онлайн</div>
+      </BaseCard>
+      
+      <BaseCard class="stat-card">
+        <Bell class="stat-icon text-warning mb-sm" :size="28" />
+        <div class="stat-value">1</div>
+        <div class="stat-label">Новий запит</div>
+      </BaseCard>
 
-      <div class="dashboard-grid">
-        <section class="stack-lg">
-          <div>
-            <div class="section-title">
-              <h2>{{ t("teacher.groups") }}</h2>
-            </div>
-            <div class="grid-2">
-              <article v-for="group in appStore.groups" :key="group.id" class="card card--accent">
-                <div class="card__body stack">
-                  <div class="section-title">
-                    <h2>{{ group.name }}</h2>
-                    <span class="badge badge--accent">{{ group.studentIds.length }} учнів</span>
-                  </div>
-                  <p class="secondary">Поточна тема: {{ group.currentTheme }}</p>
-                  <p class="muted">Останній урок: {{ group.lastLessonLabel }}</p>
-                  <RouterLink class="btn btn--primary" to="/teacher/lesson/group-python-a">{{ t("teacher.startLesson") }}</RouterLink>
-                </div>
-              </article>
-            </div>
+      <BaseCard class="stat-card">
+        <BookOpen class="stat-icon text-success mb-sm" :size="28" />
+        <div class="stat-value">3</div>
+        <div class="stat-label">Активні групи</div>
+      </BaseCard>
+    </div>
+
+    <div class="grid-layout">
+      <!-- Left Column: Active Groups -->
+      <div class="groups-col">
+        <h2 class="mb-md">Активні Уроки</h2>
+        
+        <BaseCard interactive statusLine="accent" @click="navigateToLiveLesson">
+          <div class="flex-between mb-sm">
+            <h3 class="m-0">Група Python-А</h3>
+            <span class="status-dot status-dot--active" title="Триває зараз"></span>
           </div>
+          <p class="text-secondary mb-md">Тема: Створення об'єктів (12 студентів)</p>
+          <BaseButton block @click.stop="navigateToLiveLesson">Приєднатися до уроку →</BaseButton>
+        </BaseCard>
 
-          <section class="card">
-            <div class="card__body stack">
-              <div class="section-title">
-                <h2>{{ t("teacher.skillMap") }} — Python A</h2>
-              </div>
-              <SkillHeatmap />
-            </div>
-          </section>
-        </section>
-
-        <aside class="card activity-panel">
-          <div class="card__body stack">
-            <h2>{{ t("teacher.activity") }}</h2>
-            <div v-for="item in activity" :key="item" class="activity-item">{{ item }}</div>
-            <RouterLink class="btn btn--secondary" to="/teacher/homework">Згенерувати ДЗ після уроку</RouterLink>
-            <RouterLink class="btn btn--ghost" to="/teacher/analytics/ai">Переглянути AI якість</RouterLink>
+        <BaseCard class="mt-md" style="opacity: 0.6">
+          <div class="flex-between mb-sm">
+            <h3 class="m-0 text-muted">Група Web-Б</h3>
+            <span class="text-xs text-muted">Почнеться о 16:00</span>
           </div>
-        </aside>
+          <p class="text-secondary mb-md text-sm">Тема: CSS Grid</p>
+        </BaseCard>
       </div>
-    </main>
+
+      <!-- Right Column: Notifications Feed -->
+      <div class="notifications-col">
+        <h2 class="mb-md">Сповіщення</h2>
+
+        <!-- Mock a pending unlock request derived from the course store -->
+        <div class="notification-feed flex-col gap-sm">
+          
+          <BaseCard v-if="courseStore.progress['p_2_2'] === 'pending_unlock'" glow>
+            <div class="flex gap-md">
+              <div class="avatar avatar-md mt-xs flex-shrink-0">МК</div>
+              <div class="flex-1">
+                <div class="flex-between">
+                  <span class="font-bold">Маша К.</span>
+                  <span class="text-xs text-muted">Щойно</span>
+                </div>
+                <p class="text-sm mt-xs mb-sm">Просить достроково розблокувати: <strong>Зміна властивостей</strong></p>
+                <div class="flex gap-sm">
+                  <BaseButton size="sm" variant="success" @click="handleApproveUnlock('p_2_2')">
+                    <Check :size="14" /> Дозволити
+                  </BaseButton>
+                  <BaseButton size="sm" variant="ghost">Відхилити</BaseButton>
+                </div>
+              </div>
+            </div>
+          </BaseCard>
+          
+          <BaseCard v-else>
+             <p class="text-sm text-secondary flex items-center gap-sm">
+                <Check :size="16" class="text-success" />
+                Усі запити оброблено.
+             </p>
+          </BaseCard>
+
+          <!-- Standard Notification -->
+          <BaseCard>
+            <div class="flex gap-md">
+              <div class="avatar avatar-md mt-xs flex-shrink-0" style="background: var(--bg-tertiary)">
+                 <Clock :size="16" class="text-muted" />
+              </div>
+              <div>
+                <div class="flex-between">
+                  <span class="font-bold">Система</span>
+                  <span class="text-xs text-muted">2 год тому</span>
+                </div>
+                <p class="text-sm text-secondary mt-xs">Звіт по AI аналітиці за тиждень сформовано.</p>
+              </div>
+            </div>
+          </BaseCard>
+
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
-<script setup lang="ts">
-import { CalendarDays, Circle, LifeBuoy, Play, Users } from "@lucide/vue";
-import AppTopbar from "@/components/AppTopbar.vue";
-import SkillHeatmap from "@/components/SkillHeatmap.vue";
-import StatCard from "@/components/StatCard.vue";
-import { useI18n } from "@/composables/useI18n";
-import { useAppStore } from "@/stores/app";
-
-const appStore = useAppStore();
-const { t } = useI18n();
-
-const activity = [
-  "Петро попросив допомогу: об'єкти, кома",
-  "Оля не пройшла Skill Gate: виклик функції",
-  "Маша завершила розширене завдання",
-  "AI чернетка ДЗ готова для перевірки",
-  "Олег неактивний 6 хвилин"
-];
-</script>
-
 <style scoped>
-.dashboard-content {
-  padding: 28px 0;
+.stat-card {
+  padding: 1.25rem;
+  text-align: center;
 }
 
-.dashboard-grid {
+.stat-value {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--text-bright);
+  line-height: 1;
+  margin-bottom: 0.25rem;
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.grid-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 20px;
-  align-items: start;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
 }
 
-.activity-panel {
-  position: sticky;
-  top: calc(var(--topbar-height) + 20px);
+.flex-shrink-0 {
+  flex-shrink: 0;
 }
 
-.activity-item {
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
-  color: var(--text-secondary);
-}
-
-@media (max-width: 1080px) {
-  .dashboard-grid {
+@media (max-width: 768px) {
+  .grid-layout {
     grid-template-columns: 1fr;
-  }
-
-  .activity-panel {
-    position: static;
   }
 }
 </style>

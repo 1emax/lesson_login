@@ -1,235 +1,274 @@
-<template>
-  <div class="page learning-page">
-    <AppTopbar role="student" />
+<script setup lang="ts">
+import { ref, onMounted, onUnmounted } from 'vue';
+import { useRouter } from 'vue-router';
+import { useWatchStore } from '@/stores/watch';
+import { useLessonStore } from '@/stores/lesson';
+import { useAuthStore } from '@/stores/auth';
+import BaseButton from '@/components/ui/BaseButton.vue';
+import ProgressBar from '@/components/ui/ProgressBar.vue';
+import TeacherCursor from '@/components/TeacherCursor.vue';
+import { Play, HelpCircle, ArrowLeft, ArrowRight, Eye } from '@lucide/vue';
 
-    <main class="container-wide learning-layout">
-      <section class="learning-content stack-lg">
-        <nav class="learning-breadcrumb">
-          <RouterLink to="/student/course/python">{{ t("common.back") }}</RouterLink>
-          <span>/</span>
-          <span>Python</span>
-          <span>/</span>
-          <strong>Створення об'єктів</strong>
-        </nav>
+const router = useRouter();
+const watchStore = useWatchStore();
+const lessonStore = useLessonStore();
+const authStore = useAuthStore();
 
-        <div class="step-dots" aria-label="Step progress">
-          <button v-for="index in 7" :key="index" class="step-dot" :class="{ active: index - 1 === appStore.currentStepIndex, done: index - 1 < appStore.currentStepIndex }"></button>
-        </div>
+const codeInput = ref(`// Створіть об'єкт dog з полями:\n// name, age, breed (порода)\n\nconst dog = {\n  \n};`);
+const consoleOutput = ref<string>('');
+const isSubmitting = ref(false);
+const isCompleted = ref(false);
 
-        <section class="card">
-          <div class="card__body stack-lg">
-            <div class="section-title">
-              <h1>Створення простого об'єкта</h1>
-              <span class="badge badge--accent">Крок {{ appStore.currentStepIndex + 1 }} / 7</span>
-            </div>
-
-            <p class="secondary">
-              Об'єкт — це одна річ з підписаними властивостями. На цьому кроці ми не додаємо методи,
-              масиви або storage, щоб не змішувати нові концепти.
-            </p>
-
-            <div class="concept-load">
-              <span>Навантаження:</span>
-              <strong class="success">безпечно</strong>
-              <span class="muted">нових 1, повторення 3, складних 0</span>
-            </div>
-
-            <CodeBlock
-              label="Приклад для запуску"
-              code="const cat = {
-  name: 'Барсік',
-  age: 3,
-  color: 'рудий'
+const runCode = () => {
+  // Mocking code execution
+  consoleOutput.value = "> run \n// No console.log output";
 };
 
-console.log(cat.name);
-console.log(cat.age);"
-            />
+const submitCode = () => {
+  isSubmitting.value = true;
+  setTimeout(() => {
+    isSubmitting.value = false;
+    isCompleted.value = true;
+    consoleOutput.value = "> run \n✅ Тести пройдено: 3/3\nВідмінно! Об'єкт створено правильно.";
+  }, 1000);
+};
 
-            <article class="checkpoint">
-              <h2>Перевір себе</h2>
-              <p>Що виведе <code>console.log(cat.color)</code>?</p>
-              <div class="radio-list">
-                <button
-                  v-for="option in checkpointOptions"
-                  :key="option"
-                  type="button"
-                  class="radio-option"
-                  :class="{ 'radio-option--selected': checkpointAnswer === option }"
-                  @click="checkpointAnswer = option"
-                >
-                  {{ option }}
-                </button>
-              </div>
-              <p v-if="checkpointAnswer" :class="checkpointAnswer === 'рудий' ? 'success' : 'error'">
-                {{ checkpointAnswer === "рудий" ? "Правильно: cat.color читає значення поля color." : "Спробуй ще: через крапку читаємо значення поля." }}
-              </p>
-            </article>
-          </div>
-        </section>
+const requestHelp = () => {
+  if (authStore.user) {
+    lessonStore.studentRequestHelp(authStore.user.id, "Я не розумію як додати властивість age.");
+    alert("Запит про допомогу надіслано вчителю.");
+  }
+};
 
-        <SkillGateCard />
-      </section>
+const nextStep = () => {
+  router.push('/student/course/python');
+};
 
-      <PracticePanel />
-    </main>
+// Simulate student sending mouse movements to teacher (if teacher is watching)
+const handleMouseMove = (_e: MouseEvent) => {
+  // We don't need to send it if we are the student here, 
+  // but if we were testing the full duplex, we'd emit it.
+};
 
-    <footer class="learning-bottom">
-      <button class="btn btn--ghost" type="button" @click="appStore.previousStep()">{{ t("learning.previous") }}</button>
-      <div class="learning-bottom__progress">
-        <ProgressBar :value="((appStore.currentStepIndex + 1) / 7) * 100" />
-        <span>{{ appStore.currentStepIndex + 1 }} / 7</span>
+onMounted(() => {
+  window.addEventListener('mousemove', handleMouseMove);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('mousemove', handleMouseMove);
+});
+</script>
+
+<template>
+  <div class="learning-layout">
+    <!-- Watch Banner (Shown when teacher is observing) -->
+    <div v-if="watchStore.isTeacherWatching" class="watch-banner">
+      <Eye :size="16" />
+      <span>Інна (Вчитель) переглядає вашу сторінку</span>
+    </div>
+
+    <!-- Top Navigation Bar -->
+    <header class="learning-header">
+      <div class="flex items-center gap-md">
+        <button class="btn-icon btn-ghost" @click="router.push('/student/course/python')">
+          <ArrowLeft :size="20" />
+        </button>
+        <div>
+          <div class="text-xs text-muted">Python > Тема 2: Об'єкти</div>
+          <div class="font-bold">Частина 1: Створення об'єкта</div>
+        </div>
       </div>
-      <button class="btn btn--ghost" type="button" @click="helpOpen = true">
-        <LifeBuoy :size="16" />
-        {{ t("learning.needHelp") }}
-      </button>
-      <button class="btn btn--primary" type="button" @click="appStore.nextStep()">{{ t("learning.next") }}</button>
+      
+      <!-- Step dots -->
+      <div class="flex items-center gap-xs">
+        <div class="step-dot completed" title="Крок 1"></div>
+        <div class="step-dot completed" title="Крок 2"></div>
+        <div class="step-dot active" title="Крок 3"></div>
+        <div class="step-dot" title="Крок 4"></div>
+        <div class="step-dot" title="Крок 5"></div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      
+      <!-- Left Panel: Content -->
+      <div class="panel content-panel">
+        <h1 class="mb-md">Створення простого об'єкта</h1>
+        
+        <p class="text-secondary mb-md">
+          Уяви, що об'єкт — це коробка, у якій лежать різні речі з підписами. Замість того, щоб створювати багато окремих змінних, ми об'єднуємо їх у єдину структуру.
+        </p>
+
+        <div class="code-block mb-md">
+          <div class="code-label code-label--idea">Приклад</div>
+          <pre><code>const cat = {
+  name: "Барсік",
+  age: 3,
+  color: "рудий"
+};
+
+console.log(cat.name); // Виведе: Барсік</code></pre>
+        </div>
+        
+        <div class="card card--glow mb-md">
+          <h4 class="mb-sm flex items-center gap-sm">
+            <HelpCircle :size="16" class="text-accent" /> 
+            Перевір себе
+          </h4>
+          <p class="text-sm text-secondary mb-sm">Що виведе <code>console.log(cat.age)</code> з прикладу вище?</p>
+          <div class="flex gap-sm">
+            <button class="btn btn-secondary btn-sm">3</button>
+            <button class="btn btn-ghost btn-sm">"рудий"</button>
+            <button class="btn btn-ghost btn-sm">Помилка</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Panel: Practice -->
+      <div class="panel practice-panel">
+        
+        <!-- Editor -->
+        <div class="code-editor flex-col h-full">
+          <div class="code-editor-header">
+            <div class="code-editor-dots">
+              <span></span><span></span><span></span>
+            </div>
+            <span class="text-xs text-muted">script.js</span>
+          </div>
+          
+          <div class="code-editor-body flex-1">
+            <textarea v-model="codeInput" spellcheck="false"></textarea>
+          </div>
+
+          <!-- Console Output -->
+          <div class="output-panel">
+            <pre :class="{ 'output-success': isCompleted }">{{ consoleOutput || '> Terminal ready...' }}</pre>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Bottom Action Bar -->
+    <footer class="learning-footer">
+      <div class="flex-1">
+        <BaseButton variant="ghost" size="sm" @click="requestHelp">
+          <HelpCircle :size="16" /> Потрібна допомога
+        </BaseButton>
+      </div>
+
+      <div class="flex-2 text-center px-lg">
+        <div class="flex-between mb-xs">
+          <span class="text-xs text-muted">Крок 3 з 5</span>
+          <span class="text-xs text-muted">Спроба 1</span>
+        </div>
+        <ProgressBar :progress="60" size="sm" />
+      </div>
+
+      <div class="flex-1 flex justify-end gap-sm">
+        <BaseButton v-if="!isCompleted" variant="secondary" @click="runCode">
+          <Play :size="16" /> Запустити
+        </BaseButton>
+        <BaseButton v-if="!isCompleted" variant="primary" :isLoading="isSubmitting" @click="submitCode">
+          Відправити
+        </BaseButton>
+        <BaseButton v-if="isCompleted" variant="success" @click="nextStep">
+          Наступний крок <ArrowRight :size="16" />
+        </BaseButton>
+      </div>
     </footer>
 
-    <dialog ref="helpDialog" :open="helpOpen">
-      <form class="help-dialog stack" @submit.prevent="sendHelp">
-        <h2>{{ t("learning.needHelp") }}</h2>
-        <p class="secondary">Код, спроби та поточний крок будуть додані до запиту.</p>
-        <textarea v-model="helpMessage" class="textarea" placeholder="Що саме не зрозуміло?"></textarea>
-        <div class="dialog-actions">
-          <button class="btn btn--ghost" type="button" @click="helpOpen = false">Скасувати</button>
-          <button class="btn btn--primary" type="submit">{{ t("learning.submit") }}</button>
-        </div>
-        <p v-if="appStore.helpSent" class="success">Запит надіслано вчителю.</p>
-      </form>
-    </dialog>
+    <!-- Absolute Live Cursor Overlay -->
+    <TeacherCursor v-if="watchStore.isTeacherWatching" />
   </div>
 </template>
 
-<script setup lang="ts">
-import { ref } from "vue";
-import { LifeBuoy } from "@lucide/vue";
-import AppTopbar from "@/components/AppTopbar.vue";
-import CodeBlock from "@/components/CodeBlock.vue";
-import PracticePanel from "@/components/PracticePanel.vue";
-import ProgressBar from "@/components/ProgressBar.vue";
-import SkillGateCard from "@/components/SkillGateCard.vue";
-import { useI18n } from "@/composables/useI18n";
-import { useAppStore } from "@/stores/app";
-
-const appStore = useAppStore();
-const { t } = useI18n();
-const checkpointOptions = ["cat", "color", "рудий", "помилка"];
-const checkpointAnswer = ref("");
-const helpOpen = ref(false);
-const helpMessage = ref("");
-
-function sendHelp() {
-  appStore.requestHelp(helpMessage.value);
-  helpOpen.value = false;
-}
-</script>
-
 <style scoped>
 .learning-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 430px;
-  gap: 20px;
-  padding: 24px 0 92px;
-}
-
-.learning-breadcrumb {
   display: flex;
-  gap: 8px;
-  color: var(--text-muted);
+  flex-direction: column;
+  height: 100vh;
+  background: var(--bg-primary);
+  overflow: hidden;
 }
 
-.learning-breadcrumb a,
-.learning-breadcrumb strong {
-  color: var(--text);
-}
-
-.step-dots {
+.watch-banner {
+  background: #f97316;
+  color: white;
+  padding: 4px 16px;
+  font-size: 13px;
+  font-weight: 600;
   display: flex;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
+  z-index: 1000;
+}
+
+.learning-header {
+  height: 60px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.5rem;
+  background: rgba(12, 18, 32, 0.5);
 }
 
 .step-dot {
-  width: 14px;
-  height: 14px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--bg-tertiary);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--border-hover);
+  transition: all var(--transition);
 }
 
-.step-dot.done {
+.step-dot.completed {
   background: var(--success);
 }
 
 .step-dot.active {
   background: var(--accent);
-  box-shadow: 0 0 0 5px var(--accent-dim);
+  box-shadow: 0 0 10px var(--accent-glow);
+  transform: scale(1.2);
 }
 
-.concept-load {
+.workspace {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  background: var(--success-dim);
+  flex: 1;
+  overflow: hidden;
 }
 
-.checkpoint {
-  display: grid;
-  gap: 12px;
+.panel {
+  flex: 1;
+  overflow-y: auto;
+  padding: 2rem;
 }
 
-.learning-bottom {
-  position: fixed;
-  inset: auto 0 0;
-  z-index: 60;
+.content-panel {
+  border-right: 1px solid var(--border);
+}
+
+.practice-panel {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 12px 16px;
+  flex-direction: column;
+  background: var(--bg-secondary);
+}
+
+.learning-footer {
+  height: 80px;
   border-top: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg-primary) 92%, transparent);
-  backdrop-filter: blur(12px);
-}
-
-.learning-bottom__progress {
-  width: min(220px, 24vw);
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 10px;
-  align-items: center;
-  color: var(--text-muted);
-}
-
-dialog {
-  width: min(520px, calc(100% - 32px));
-  border: 1px solid var(--border-hover);
-  border-radius: var(--radius-lg);
-  background: var(--bg-card-solid);
-  color: var(--text);
-  padding: 20px;
-}
-
-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.5);
-}
-
-.dialog-actions {
   display: flex;
-  justify-content: flex-end;
-  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2rem;
+  background: var(--bg-primary);
+  z-index: 10;
 }
 
-@media (max-width: 980px) {
-  .learning-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .learning-bottom {
-    flex-wrap: wrap;
-  }
-}
+.flex-1 { flex: 1; }
+.flex-2 { flex: 2; }
+.px-lg { padding-left: 1.5rem; padding-right: 1.5rem; }
+.h-full { height: 100%; }
 </style>

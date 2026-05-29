@@ -1,118 +1,72 @@
-<template>
-  <main class="page page--plain login-page">
-    <section class="login-shell card">
-      <div class="card__body stack-lg">
-        <div class="login-brand">
-          <div class="brand__mark">SF</div>
-          <h1>{{ t("app.name") }}</h1>
-          <p class="secondary">{{ t("auth.tagline") }}</p>
-        </div>
-
-        <div class="login-tabs">
-          <button class="btn btn--secondary" type="button" @click="mode = 'login'">{{ t("auth.login") }}</button>
-          <button class="btn btn--ghost" type="button" @click="mode = 'register'">{{ t("auth.register") }}</button>
-        </div>
-
-        <form v-if="mode === 'login'" class="stack" @submit.prevent="goStudent">
-          <input class="input" type="email" :placeholder="t('auth.email')" autocomplete="email" />
-          <input class="input" type="password" :placeholder="t('auth.password')" autocomplete="current-password" />
-          <button class="btn btn--primary" type="submit">
-            <LogIn :size="16" />
-            {{ t("auth.login") }}
-          </button>
-          <button class="btn btn--ghost" type="button" @click="goTeacher">
-            <ShieldCheck :size="16" />
-            {{ t("auth.teacherDemo") }}
-          </button>
-        </form>
-
-        <form v-else class="stack" @submit.prevent="registered = true">
-          <input class="input" type="text" :placeholder="t('auth.name')" autocomplete="name" />
-          <input class="input" type="email" :placeholder="t('auth.email')" autocomplete="email" />
-          <input class="input" type="password" :placeholder="t('auth.password')" autocomplete="new-password" />
-          <button class="btn btn--primary" type="submit">{{ t("auth.register") }}</button>
-          <p v-if="registered" class="success">{{ t("auth.waiting") }}</p>
-        </form>
-
-        <div class="login-footer">
-          <button class="btn btn--ghost btn--sm" type="button" @click="toggleLocale">
-            {{ appStore.locale.toUpperCase() }}
-          </button>
-          <button class="btn btn--ghost btn--sm" type="button" @click="appStore.toggleTheme()">
-            {{ appStore.theme === "dark" ? "Light" : "Dark" }}
-          </button>
-        </div>
-      </div>
-    </section>
-  </main>
-</template>
-
 <script setup lang="ts">
-import { ref } from "vue";
-import { useRouter } from "vue-router";
-import { LogIn, ShieldCheck } from "@lucide/vue";
-import { useI18n } from "@/composables/useI18n";
-import { useAppStore } from "@/stores/app";
+import { useRouter } from 'vue-router';
+import { useAuthStore } from '@/stores/auth';
+import type { Role } from '@/stores/auth';
+import BaseCard from '@/components/ui/BaseCard.vue';
+import BaseButton from '@/components/ui/BaseButton.vue';
+import { User, Shield } from '@lucide/vue';
 
 const router = useRouter();
-const appStore = useAppStore();
-const { t } = useI18n();
-const mode = ref<"login" | "register">("login");
-const registered = ref(false);
+const authStore = useAuthStore();
 
-function goStudent() {
-  appStore.setRole("student");
-  router.push("/student");
-}
-
-function goTeacher() {
-  appStore.setRole("teacher");
-  router.push("/teacher");
-}
-
-function toggleLocale() {
-  appStore.setLocale(appStore.locale === "uk" ? "ru" : "uk");
-}
+const handleLogin = (role: Role) => {
+  authStore.login(role);
+  if (role === 'student') {
+    router.push('/student');
+  } else {
+    router.push('/teacher');
+  }
+};
 </script>
 
+<template>
+  <div class="login-wrapper">
+    <BaseCard class="login-card" glow>
+      
+      <div class="text-center mb-xl">
+        <div class="logo text-2xl mb-sm flex justify-center items-center gap-sm">
+          <span>🎯</span> SkillForge
+        </div>
+        <p class="text-secondary text-sm">Виберіть роль для входу в систему</p>
+      </div>
+
+      <div class="flex-col gap-md mb-lg">
+        <BaseButton block size="lg" variant="primary" @click="handleLogin('student')">
+          <User :size="20" /> Увійти як Студент
+        </BaseButton>
+
+        <BaseButton block size="lg" variant="secondary" @click="handleLogin('teacher')">
+          <Shield :size="20" /> Увійти як Вчитель
+        </BaseButton>
+      </div>
+
+      <p class="text-xs text-muted text-center mt-xl">
+        Демонстраційна версія платформи. <br/>Всі дані є локальними та скидаються після оновлення сторінки.
+      </p>
+
+    </BaseCard>
+  </div>
+</template>
+
 <style scoped>
-.login-page {
-  display: grid;
-  place-items: center;
-  padding: 24px;
-}
-
-.login-shell {
-  width: min(430px, 100%);
-}
-
-.login-brand {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  text-align: center;
-}
-
-.login-brand .brand__mark {
-  width: 54px;
-  height: 54px;
-  font-size: 1.05rem;
-}
-
-.login-brand h1 {
-  color: var(--text-bright);
-  font-size: 2rem;
-}
-
-.login-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.login-footer {
+.login-wrapper {
   display: flex;
   justify-content: center;
-  gap: 8px;
+  align-items: center;
+  width: 100%;
+}
+
+.login-card {
+  width: 100%;
+  padding: 3rem 2rem;
+  background: rgba(13, 17, 23, 0.7);
+}
+
+.logo {
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--accent-bright), var(--accent), #c084fc);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
 </style>

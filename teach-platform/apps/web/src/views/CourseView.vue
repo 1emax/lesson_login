@@ -1,158 +1,149 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { useCourseStore } from '@/stores/course';
+import BaseCard from '@/components/ui/BaseCard.vue';
+import BaseButton from '@/components/ui/BaseButton.vue';
+import BaseBadge from '@/components/ui/BaseBadge.vue';
+import BaseModal from '@/components/ui/BaseModal.vue';
+import { Lock, PlayCircle, CheckCircle, Clock } from '@lucide/vue';
+
+const courseStore = useCourseStore();
+const router = useRouter();
+
+const selectedUnlockPartId = ref<string | null>(null);
+
+const handlePartClick = (partId: string) => {
+  const status = courseStore.progress[partId];
+  
+  if (status === 'locked') {
+    selectedUnlockPartId.value = partId;
+  } else if (status === 'completed' || status === 'in_progress' || status === 'not_started') {
+    router.push('/student/learn/objects-create'); // Generic route for prototype
+  }
+};
+
+const submitUnlockRequest = () => {
+  if (selectedUnlockPartId.value) {
+    courseStore.requestUnlock(selectedUnlockPartId.value);
+    selectedUnlockPartId.value = null;
+  }
+};
+</script>
+
 <template>
-  <div class="page">
-    <AppTopbar role="student" />
-    <main class="container course-content stack-lg">
-      <RouterLink class="btn btn--ghost" to="/student">{{ t("common.back") }}: {{ t("course.back") }}</RouterLink>
-
-      <section class="card">
-        <div class="card__body course-header">
-          <div class="course-icon">{{ course.icon }}</div>
-          <div class="stack">
-            <h1>{{ course.title }}</h1>
-            <p class="secondary">{{ course.completedParts }} з {{ course.totalParts }} частин завершено</p>
-            <div class="course-progress">
-              <ProgressBar :value="course.progressPercent" />
-              <strong>{{ course.progressPercent }}%</strong>
-            </div>
-          </div>
+  <div class="container mt-xl">
+    <div class="mb-lg flex-between">
+      <div>
+        <div class="flex items-center gap-sm mb-xs">
+          <router-link to="/student" class="text-secondary text-sm hover:text-accent">← Мої курси</router-link>
         </div>
-      </section>
+        <h1 class="flex items-center gap-sm">
+          <span>{{ courseStore.courseData.icon }}</span>
+          {{ courseStore.courseData.title }}
+        </h1>
+      </div>
+    </div>
 
-      <section v-for="theme in course.themes" :key="theme.id" class="stack">
-        <div class="section-title">
-          <h2>{{ themeLabel(theme.status) }} {{ theme.title }}</h2>
-          <span class="badge" :class="themeBadge(theme.status)">{{ theme.status }}</span>
-        </div>
-
-        <div class="stack">
-          <component
-            :is="part.status === 'in_progress' ? 'RouterLink' : 'div'"
-            v-for="part in theme.parts"
+    <!-- Themes List -->
+    <div class="flex-col gap-xl">
+      <div v-for="theme in courseStore.courseData.themes" :key="theme.id" class="theme-section">
+        <h2 class="mb-md text-lg">{{ theme.title }}</h2>
+        
+        <div class="grid-2">
+          <BaseCard 
+            v-for="(part, index) in theme.parts" 
             :key="part.id"
-            :to="part.status === 'in_progress' ? '/student/learn/objects-create' : undefined"
-            class="part-row card"
-            :class="`part-row--${part.status}`"
+            :interactive="courseStore.progress[part.id] !== 'pending_unlock' && courseStore.progress[part.id] !== 'locked'"
+            :class="{ 'opacity-60': courseStore.progress[part.id] === 'locked' }"
+            @click="handlePartClick(part.id)"
           >
-            <div class="card__body part-row__body">
-              <div class="part-status">{{ partIcon(part.status) }}</div>
-              <div>
-                <h3>{{ part.title }}</h3>
-                <p class="secondary">{{ part.subtitle }}</p>
-              </div>
-              <ProgressBar v-if="part.status === 'in_progress'" :value="part.progressPercent" class="part-progress" />
-              <button v-if="part.status === 'locked'" class="btn btn--secondary btn--sm" type="button">
-                <UnlockKeyhole :size="14" />
-                {{ t("course.requestUnlock") }}
-              </button>
+            <div class="flex-between mb-sm">
+              <span class="text-sm font-bold text-muted">Частина {{ index + 1 }}</span>
+              
+              <!-- Status Badges -->
+              <BaseBadge v-if="courseStore.progress[part.id] === 'completed'" variant="success" dot>
+                Пройдено
+              </BaseBadge>
+              <BaseBadge v-else-if="courseStore.progress[part.id] === 'in_progress'" variant="accent" dot>
+                В процесі
+              </BaseBadge>
+              <BaseBadge v-else-if="courseStore.progress[part.id] === 'pending_unlock'" variant="warning">
+                <Clock :size="12" class="mr-1" style="display:inline" /> Запит надіслано
+              </BaseBadge>
+              <BaseBadge v-else-if="courseStore.progress[part.id] === 'locked'" variant="muted">
+                <Lock :size="12" class="mr-1" style="display:inline" /> Заблоковано
+              </BaseBadge>
+              <BaseBadge v-else variant="info" outline>
+                Доступно
+              </BaseBadge>
             </div>
-          </component>
+
+            <h3 class="mb-md text-lg">{{ part.title }}</h3>
+            
+            <div class="flex-between items-center mt-auto">
+              <span class="text-xs text-secondary">{{ part.stepsCount }} кроків</span>
+              
+              <!-- Action Buttons -->
+              <BaseButton 
+                v-if="courseStore.progress[part.id] === 'locked'" 
+                variant="secondary" 
+                size="sm"
+                @click.stop="selectedUnlockPartId = part.id"
+              >
+                <Lock :size="14" /> Запросити доступ
+              </BaseButton>
+              
+              <BaseButton 
+                v-else-if="courseStore.progress[part.id] === 'completed'" 
+                variant="ghost" 
+                size="sm"
+              >
+                <CheckCircle :size="14" /> Повторити
+              </BaseButton>
+              
+              <BaseButton 
+                v-else-if="courseStore.progress[part.id] !== 'pending_unlock'" 
+                variant="primary" 
+                size="sm"
+              >
+                <PlayCircle :size="14" /> Почати
+              </BaseButton>
+            </div>
+          </BaseCard>
         </div>
-      </section>
-    </main>
+      </div>
+    </div>
+
+    <!-- Unlock Request Modal -->
+    <BaseModal 
+      :isOpen="!!selectedUnlockPartId" 
+      title="Запит на розблокування"
+      @close="selectedUnlockPartId = null"
+    >
+      <p class="mb-md text-secondary">
+        Ця частина заблокована. Зазвичай потрібно спочатку пройти попередні частини.
+      </p>
+      <p class="mb-lg text-secondary">
+        Якщо ви впевнені, що готові, ви можете надіслати запит вчителю на дострокове розблокування.
+      </p>
+      
+      <template #footer>
+        <BaseButton variant="ghost" @click="selectedUnlockPartId = null">Скасувати</BaseButton>
+        <BaseButton variant="primary" @click="submitUnlockRequest">Надіслати запит</BaseButton>
+      </template>
+    </BaseModal>
   </div>
 </template>
 
-<script setup lang="ts">
-import { UnlockKeyhole } from "@lucide/vue";
-import AppTopbar from "@/components/AppTopbar.vue";
-import ProgressBar from "@/components/ProgressBar.vue";
-import { useI18n } from "@/composables/useI18n";
-import { useAppStore } from "@/stores/app";
-import type { PartProgressStatus } from "@/types/domain";
-
-const appStore = useAppStore();
-const { t } = useI18n();
-const course = appStore.pythonCourse;
-
-function themeLabel(status: string) {
-  if (status === "completed") return "Готово:";
-  if (status === "current") return "Поточна:";
-  return "Заблоковано:";
-}
-
-function themeBadge(status: string) {
-  if (status === "completed") return "badge--success";
-  if (status === "current") return "badge--accent";
-  return "badge--muted";
-}
-
-function partIcon(status: PartProgressStatus) {
-  if (status === "completed") return "✓";
-  if (status === "in_progress") return "…";
-  if (status === "needs_review") return "!";
-  if (status === "unlocked") return "→";
-  return "🔒";
-}
-</script>
-
 <style scoped>
-.course-content {
-  padding: 28px 0;
+.opacity-60 {
+  opacity: 0.6;
 }
-
-.course-header {
-  display: flex;
-  gap: 20px;
-  align-items: center;
+.theme-section {
+  position: relative;
 }
-
-.course-icon {
-  width: 78px;
-  height: 78px;
-  border-radius: var(--radius-lg);
-  background: var(--accent-dim);
-  color: var(--accent-bright);
-  display: grid;
-  place-items: center;
-  font-weight: 900;
-}
-
-.course-progress {
-  display: grid;
-  grid-template-columns: minmax(180px, 320px) auto;
-  gap: 12px;
-  align-items: center;
-}
-
-.part-row {
-  color: inherit;
-}
-
-.part-row--locked {
-  opacity: 0.58;
-}
-
-.part-row--in_progress {
-  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
-}
-
-.part-row__body {
-  display: grid;
-  grid-template-columns: 38px 1fr auto auto;
-  gap: 14px;
-  align-items: center;
-}
-
-.part-status {
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  background: var(--bg-tertiary);
-  color: var(--accent-bright);
-  font-weight: 900;
-}
-
-.part-progress {
-  width: 88px;
-}
-
-@media (max-width: 640px) {
-  .course-header,
-  .part-row__body {
-    grid-template-columns: 1fr;
-    display: grid;
-  }
+.mr-1 {
+  margin-right: 0.25rem;
 }
 </style>
