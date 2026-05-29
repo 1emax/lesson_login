@@ -33,6 +33,11 @@ export const useCourseStore = defineStore('course', () => {
     try {
       const res = await api.get(`/courses/${courseId}`);
       courseData.value = res.data;
+      
+      if (authStore.user) {
+        const progRes = await api.get(`/courses/${courseId}/progress/${authStore.user.id}`);
+        progress.value = progRes.data;
+      }
     } catch (e) {
       console.error('Failed to fetch course', e);
     }
@@ -41,8 +46,10 @@ export const useCourseStore = defineStore('course', () => {
   const requestUnlock = async (partId: string) => {
     if (progress.value[partId] === 'locked' && authStore.user) {
       progress.value[partId] = 'pending_unlock';
-      // In a full implementation, we'd POST to a real unlock endpoint
-      // For now, we mock the local state update so the UI reacts immediately.
+      await api.post(`/courses/progress/${partId}`, {
+        userId: authStore.user.id,
+        status: 'PENDING_UNLOCK'
+      });
     }
   };
 
@@ -55,8 +62,14 @@ export const useCourseStore = defineStore('course', () => {
     }
   };
 
-  const completePart = (partId: string) => {
+  const completePart = async (partId: string) => {
     progress.value[partId] = 'completed';
+    if (authStore.user) {
+      await api.post(`/courses/progress/${partId}`, {
+        userId: authStore.user.id,
+        status: 'COMPLETED'
+      });
+    }
   };
 
   return {

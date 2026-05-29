@@ -29,5 +29,30 @@ export class CoursesService {
     }
     return course;
   }
+
+  async getProgress(userId: string, courseId: string) {
+    const progress = await this.prisma.partProgress.findMany({
+      where: {
+        userId,
+        part: { theme: { courseId } }
+      }
+    });
+    // Transform to record map
+    const progressMap: Record<string, string> = {};
+    progress.forEach(p => {
+      progressMap[p.partId] = p.status.toLowerCase();
+    });
+    return progressMap;
+  }
+
+  async updateProgress(userId: string, partId: string, status: any) {
+    return this.prisma.partProgress.upsert({
+      where: {
+        userId_partId: { userId, partId }
+      },
+      update: { status },
+      create: { userId, partId, status }
+    });
+  }
 }
 
