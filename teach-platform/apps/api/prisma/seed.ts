@@ -94,7 +94,85 @@ async function main() {
     },
   });
 
-  console.log('Database seeded with course data!');
+  // Users
+  const teacher = await prisma.user.upsert({
+    where: { email: 'teacher@skillforge.com' },
+    update: {},
+    create: {
+      id: 'teacher-1',
+      email: 'teacher@skillforge.com',
+      name: 'Інна',
+      role: 'TEACHER',
+      avatarInitials: 'ІВ',
+    },
+  });
+
+  const masha = await prisma.user.upsert({
+    where: { email: 'masha@skillforge.com' },
+    update: {},
+    create: {
+      id: 'student-masha',
+      email: 'masha@skillforge.com',
+      name: 'Маша К.',
+      role: 'STUDENT',
+      avatarInitials: 'МК',
+    },
+  });
+
+  const petro = await prisma.user.upsert({
+    where: { email: 'petro@skillforge.com' },
+    update: {},
+    create: {
+      id: 'student-petro',
+      email: 'petro@skillforge.com',
+      name: 'Петро',
+      role: 'STUDENT',
+      avatarInitials: 'ПК',
+    },
+  });
+
+  // Homework
+  const hw = await prisma.homework.upsert({
+    where: { id: 'hw-1' },
+    update: {},
+    create: {
+      id: 'hw-1',
+      title: 'Групове ДЗ: Змінні та типи',
+      courseId: course.id,
+      tasksJson: JSON.stringify([{ id: 1, type: 'predict', code: 'console.log(user.city)' }]),
+    },
+  });
+
+  // Progress for Masha
+  await prisma.partProgress.upsert({
+    where: { userId_partId: { userId: masha.id, partId: 'p_1_1' } },
+    update: {},
+    create: {
+      userId: masha.id,
+      partId: 'p_1_1',
+      status: 'COMPLETED',
+    }
+  });
+  await prisma.partProgress.upsert({
+    where: { userId_partId: { userId: masha.id, partId: 'p_1_2' } },
+    update: {},
+    create: {
+      userId: masha.id,
+      partId: 'p_1_2',
+      status: 'COMPLETED',
+    }
+  });
+  await prisma.partProgress.upsert({
+    where: { userId_partId: { userId: masha.id, partId: 'p_2_1' } },
+    update: {},
+    create: {
+      userId: masha.id,
+      partId: 'p_2_1',
+      status: 'IN_PROGRESS',
+    }
+  });
+
+  console.log('Database seeded with course data, users, and progress!');
 }
 
 main()

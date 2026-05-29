@@ -30,6 +30,7 @@ model User {
 
   progress       PartProgress[]
   unlockRequests UnlockRequest[]
+  submissions    HomeworkSubmission[]
 }
 
 model Course {
@@ -41,6 +42,7 @@ model Course {
   updatedAt   DateTime @updatedAt
 
   themes      Theme[]
+  homeworks   Homework[]
 }
 
 model Theme {
@@ -95,4 +97,35 @@ model UnlockRequest {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model Homework {
+  id        String   @id @default(uuid())
+  title     String
+  courseId  String
+  deadline  DateTime?
+  tasksJson String   // Store JSON representation of the homework tasks
+  
+  course    Course   @relation(fields: [courseId], references: [id])
+  
+  submissions HomeworkSubmission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model HomeworkSubmission {
+  id          String   @id @default(uuid())
+  homeworkId  String
+  userId      String
+  answersJson String   // Store JSON representation of the student's answers
+  score       Int?     // Graded score
+  
+  homework    Homework @relation(fields: [homeworkId], references: [id])
+  user        User     @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([homeworkId, userId])
 }
