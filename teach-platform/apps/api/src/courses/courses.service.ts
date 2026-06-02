@@ -70,14 +70,29 @@ export class CoursesService {
   }
 
   async getProgress(userId: string, courseId: string) {
+    const courseParts = await this.prisma.coursePart.findMany({
+      where: { theme: { courseId } },
+      orderBy: [
+        { theme: { order: 'asc' } },
+        { order: 'asc' }
+      ],
+      select: { id: true }
+    });
+
     const progress = await this.prisma.partProgress.findMany({
       where: {
         userId,
         part: { theme: { courseId } }
       }
     });
-    // Transform to record map
+
     const progressMap: Record<string, string> = {};
+    courseParts.forEach((part, index) => {
+      progressMap[part.id] = index === 0
+        ? ProgressStatus.NOT_STARTED.toLowerCase()
+        : ProgressStatus.LOCKED.toLowerCase();
+    });
+
     progress.forEach(p => {
       progressMap[p.partId] = p.status.toLowerCase();
     });

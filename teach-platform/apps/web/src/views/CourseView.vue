@@ -15,6 +15,12 @@ const route = useRoute();
 onMounted(async () => {
   const courseId = route.params.courseId as string || 'c_python';
   await courseStore.fetchCourse(courseId);
+
+  const unlockPartId = route.query.unlockPart;
+  if (typeof unlockPartId === 'string' && courseStore.progress[unlockPartId] === 'locked') {
+    selectedUnlockPartId.value = unlockPartId;
+    router.replace(`/student/course/${courseId}`);
+  }
 });
 
 const selectedUnlockPartId = ref<string | null>(null);

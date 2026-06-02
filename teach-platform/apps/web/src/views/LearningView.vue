@@ -26,6 +26,7 @@ const partData = ref<any>(null);
 const currentStepIndex = ref(0);
 const currentStep = computed(() => partData.value?.steps?.[currentStepIndex.value]);
 type SandboxLanguage = 'javascript' | 'python';
+type PartAccessStatus = 'locked' | 'pending_unlock' | 'not_started' | 'in_progress' | 'completed';
 const attempts = ref(1);
 
 const progressPct = computed(() => {
@@ -39,6 +40,7 @@ const isSubmitting = ref(false);
 const isPersistingProgress = ref(false);
 const isCompleted = ref(false);
 const isCompletionModalOpen = ref(false);
+const isStudentLiveConnected = ref(false);
 const persistedStepIds = new Set<string>();
 
 const isAiLoading = ref(false);
@@ -119,11 +121,24 @@ const markPartInProgress = async (partId: string) => {
   }
 };
 
-onMounted(async () => {
-  window.addEventListener('mousemove', handleMouseMove);
-  const partId = route.params.partId as string || 'p_python_objects';
+const getPartAccessStatus = async (loadedCourseId: string, partId: string): Promise<PartAccessStatus> => {
+  if (currentRole.value !== 'STUDENT' || !authStore.user) return 'not_started';
+
+  const response = await api.get(`/courses/${loadedCourseId}/progress/${authStore.user.id}`);
+  return response.data?.[partId] || 'locked';
+};
+
+const redirectFromLockedPart = (loadedCourseId: string, partId: string, status: PartAccessStatus) => {
+  router.replace({
+    path: `/student/course/${loadedCourseId}`,
+    query: status === 'locked' ? { unlockPart: partId } : {}
+  });
+};
+
+const connectStudentLivePart = (partId: string) => {
   const mountedUser = authStore.user;
   if (currentRole.value === 'STUDENT' && mountedUser) {
+    isStudentLiveConnected.value = true;
     lessonStore.emitStudentStatus(
       mountedUser,
       'active',
@@ -146,12 +161,25 @@ onMounted(async () => {
       }
     });
   }
+};
+
+onMounted(async () => {
+  window.addEventListener('mousemove', handleMouseMove);
   
   try {
     const partId = route.params.partId || 'p_python_objects';
     const res = await api.get(`/courses/parts/${partId}`);
     partData.value = res.data;
+    const loadedCourseId = res.data.theme?.courseId || courseId.value;
+    const partAccessStatus = await getPartAccessStatus(loadedCourseId, String(partId));
+
+    if (partAccessStatus === 'locked' || partAccessStatus === 'pending_unlock') {
+      redirectFromLockedPart(loadedCourseId, String(partId), partAccessStatus);
+      return;
+    }
+
     await markPartInProgress(String(partId));
+    connectStudentLivePart(String(partId));
     const firstStep = res.data.steps?.[currentStepIndex.value];
     if (firstStep) {
       isCompleted.value = isAutoCompletedStep(firstStep);
@@ -436,7 +464,7 @@ const parsedContent = computed(() => {
 
 onUnmounted(() => {
   window.removeEventListener('mousemove', handleMouseMove);
-  if (currentRole.value === 'STUDENT') {
+  if (currentRole.value === 'STUDENT' && isStudentLiveConnected.value) {
     const partId = route.params.partId as string || 'p_python_objects';
     lessonStore.emitStudentStatus(
       authStore.user,
