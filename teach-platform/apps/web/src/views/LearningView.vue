@@ -23,6 +23,7 @@ const currentRole = computed(() => authStore.user?.role?.toString().toUpperCase(
 const partData = ref<any>(null);
 const currentStepIndex = ref(0);
 const currentStep = computed(() => partData.value?.steps?.[currentStepIndex.value]);
+type SandboxLanguage = 'javascript' | 'python';
 const attempts = ref(1);
 
 const progressPct = computed(() => {
@@ -37,6 +38,63 @@ const isCompleted = ref(false);
 
 const isAiLoading = ref(false);
 const aiHint = ref<string | null>(null);
+
+const parsedExercise = computed(() => {
+  if (!currentStep.value?.exerciseJson) return {};
+  try {
+    return JSON.parse(currentStep.value.exerciseJson);
+  } catch {
+    return {};
+  }
+});
+
+const activeLanguage = computed<SandboxLanguage>(() => {
+  const language = parsedExercise.value?.language;
+  if (language === 'python' || language === 'javascript') return language;
+
+  const code = codeInput.value;
+  if (code.includes('console.log') || code.includes('const ') || code.includes('let ')) return 'javascript';
+  if (String(route.params.partId || '').includes('_web_')) return 'javascript';
+  if (String(route.params.partId || '').includes('_python_')) return 'python';
+  return 'javascript';
+});
+
+const courseId = computed(() => {
+  return partData.value?.theme?.courseId || (String(route.params.partId || '').includes('_web_') ? 'c_web' : 'c_python');
+});
+
+const parseStepContent = (step: any) => {
+  if (!step?.contentJson) return {};
+  try {
+    return JSON.parse(step.contentJson);
+  } catch {
+    return {};
+  }
+};
+
+const stepHasRunnableCode = (step: any) => {
+  const content = parseStepContent(step);
+  if (content.code) return true;
+
+  if (step?.exerciseJson) {
+    try {
+      const exercise = JSON.parse(step.exerciseJson);
+      return Boolean(exercise.starterCode);
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+};
+
+const isAutoCompletedStep = (step: any) => {
+  if (!step) return false;
+  if ((step.type === 'EXPLANATION' || step.type === 'EXAMPLE') && stepHasRunnableCode(step)) {
+    return false;
+  }
+  return step.type === 'EXPLANATION' || step.type === 'EXAMPLE';
+};
 
 onMounted(async () => {
   window.addEventListener('mousemove', handleMouseMove);
@@ -72,7 +130,7 @@ onMounted(async () => {
     partData.value = res.data;
     const firstStep = res.data.steps?.[currentStepIndex.value];
     if (firstStep) {
-      isCompleted.value = firstStep.type === 'EXPLANATION' || firstStep.type === 'EXAMPLE';
+      isCompleted.value = isAutoCompletedStep(firstStep);
       if (firstStep.exerciseJson) {
         const exercise = JSON.parse(firstStep.exerciseJson);
         loadDraftOrStarter(firstStep.id, exercise.starterCode || '');
@@ -93,8 +151,11 @@ onMounted(async () => {
 
 const runCode = async () => {
   try {
-    const res = await api.post('/sandbox/run', { code: codeInput.value, language: 'javascript' });
+    const res = await api.post('/sandbox/run', { code: codeInput.value, language: activeLanguage.value });
     consoleOutput.value = `> run \n${res.data.stdout}\n${res.data.stderr}`;
+    if (currentStep.value?.type === 'EXPLANATION' || currentStep.value?.type === 'EXAMPLE') {
+      isCompleted.value = true;
+    }
   } catch (e: any) {
     consoleOutput.value = `> error \n${e.message}`;
   }
@@ -108,7 +169,7 @@ const submitCode = async () => {
       const submitRes = await api.post(`/courses/${partData.value.id}/steps/${currentStep.value.id}/submit`, {
         userId: authStore.user.id,
         code: codeInput.value,
-        language: 'javascript'
+        language: activeLanguage.value
       });
 
       consoleOutput.value = `> submit \n${submitRes.data.result || ''}\n${submitRes.data.feedback || ''}`;
@@ -168,7 +229,7 @@ const askAiHelp = async () => {
   try {
     const res = await api.post('/prompts/diagnose', {
       code: codeInput.value,
-      language: 'python',
+      language: activeLanguage.value,
       taskDescription: currentStep.value?.contentJson || "Допоможи мені"
     });
     aiHint.value = res.data.feedback;
@@ -211,7 +272,7 @@ const nextStep = () => {
     isCompleted.value = false;
     consoleOutput.value = '';
   } else {
-    router.push('/student/course/c_python');
+    router.push(`/student/course/${courseId.value}`);
   }
 };
 
@@ -239,7 +300,7 @@ watch(currentStepIndex, (newIdx) => {
   selectedOption.value = null;
   const step = partData.value?.steps?.[newIdx];
   if (step) {
-    isCompleted.value = step.type === 'EXPLANATION' || step.type === 'EXAMPLE';
+    isCompleted.value = isAutoCompletedStep(step);
     if (step.exerciseJson) {
       try {
         const exercise = JSON.parse(step.exerciseJson);
@@ -298,12 +359,7 @@ const handleTab = (e: KeyboardEvent) => {
 };
 
 const parsedContent = computed(() => {
-  if (!currentStep.value?.contentJson) return {};
-  try {
-    return JSON.parse(currentStep.value.contentJson);
-  } catch (e) {
-    return {};
-  }
+  return parseStepContent(currentStep.value);
 });
 
 onUnmounted(() => {
@@ -333,11 +389,11 @@ onUnmounted(() => {
     <!-- Top Navigation Bar -->
     <header class="learning-header">
       <div class="flex items-center gap-md">
-        <button class="btn-icon btn-ghost" @click="router.push('/student/course/c_python')">
+        <button class="btn-icon btn-ghost" @click="router.push(`/student/course/${courseId}`)">
           <ArrowLeft :size="20" />
         </button>
         <div>
-          <div class="text-xs text-muted">Python > {{ partData?.title || 'Завантаження...' }}</div>
+          <div class="text-xs text-muted">{{ partData?.theme?.course?.title || 'Курс' }} > {{ partData?.title || 'Завантаження...' }}</div>
           <div class="font-bold">Крок {{ currentStepIndex + 1 }}</div>
         </div>
       </div>

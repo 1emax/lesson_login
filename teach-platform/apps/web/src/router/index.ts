@@ -16,33 +16,60 @@ export const router = createRouter({
   routes: [
     { path: "/", redirect: "/login" },
     { path: "/login", component: LoginView, meta: { layout: 'auth' } },
-    { path: "/student", component: StudentHomeView, meta: { layout: 'app', requiresAuth: true } },
-    { path: "/student/course/:courseId", component: CourseView, meta: { layout: 'app', requiresAuth: true } },
-    { path: "/student/learn/:partId", component: LearningView, meta: { layout: 'app', requiresAuth: true } },
-    { path: "/teacher", component: TeacherDashboardView, meta: { layout: 'app', requiresAuth: true } },
-    { path: "/teacher/users", component: TeacherUsersView, meta: { layout: 'app', requiresAuth: true } },
-    { path: "/teacher/lesson/group-python-a", component: LiveLessonView, meta: { layout: 'app', requiresAuth: true } },
-    { path: "/teacher/watch/:id", component: WatchStudentView, meta: { layout: 'app', requiresAuth: true } },
-    { path: "/teacher/homework", component: HomeworkView, meta: { layout: 'app', requiresAuth: true } },
-    { path: "/teacher/analytics/ai", component: AiAnalyticsView, meta: { layout: 'app', requiresAuth: true } }
+    { path: "/student", component: StudentHomeView, meta: { layout: 'app', requiresAuth: true, roles: ['STUDENT'], requiresApproved: true } },
+    { path: "/student/course/:courseId", component: CourseView, meta: { layout: 'app', requiresAuth: true, roles: ['STUDENT'], requiresApproved: true } },
+    { path: "/student/learn/:partId", component: LearningView, meta: { layout: 'app', requiresAuth: true, roles: ['STUDENT'], requiresApproved: true } },
+    { path: "/teacher", component: TeacherDashboardView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
+    { path: "/teacher/users", component: TeacherUsersView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
+    { path: "/teacher/lesson/group-python-a", redirect: "/teacher/lesson/g_python_a" },
+    { path: "/teacher/lesson/:groupId", component: LiveLessonView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
+    { path: "/teacher/watch/:id", component: WatchStudentView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
+    { path: "/teacher/homework", component: HomeworkView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
+    { path: "/teacher/analytics/ai", component: AiAnalyticsView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } }
   ],
   scrollBehavior: () => ({ top: 0 })
 });
 
+const normalizeRole = (role?: string | null) => role?.toString().toUpperCase();
+
+const homeForRole = (role?: string) => {
+  if (role === 'TEACHER') return '/teacher';
+  return '/student';
+};
 
 router.beforeEach(async (to, _from, next) => {
   const authStore = useAuthStore();
   const requiresAuth = to.matched.some(record => record.meta.requiresAuth);
+  const allowedRoles = to.matched.flatMap(record => record.meta.roles || []) as string[];
+  const requiresApproved = to.matched.some(record => record.meta.requiresApproved);
 
   // If not loaded from local storage yet
   if (!authStore.isAuthenticated && localStorage.getItem('skillforge-token')) {
     await authStore.restoreSession();
   }
 
+  const role = normalizeRole(authStore.user?.role);
+
+  if (to.path === '/login' && authStore.isAuthenticated) {
+    next(homeForRole(role));
+    return;
+  }
+
   if (requiresAuth && !authStore.isAuthenticated) {
     next('/login');
-  } else {
-    next();
+    return;
   }
-});
 
+  if (allowedRoles.length > 0 && (!role || !allowedRoles.includes(role))) {
+    next(homeForRole(role));
+    return;
+  }
+
+  if (requiresApproved && authStore.user?.approved === false) {
+    authStore.logout();
+    next('/login');
+    return;
+  }
+
+  next();
+});

@@ -21,16 +21,17 @@ const studentConsole = ref('> Terminal streaming ready...');
 const studentStepIndex = ref(0);
 const studentAttempts = ref(1);
 const studentCursor = ref<{ x: number; y: number } | null>(null);
+const defaultLiveLessonRoute = '/teacher/lesson/g_python_a';
 
 const resolveHelp = () => {
   // Emit resolution event to socket to notify student
   socket.emit('teacher:resolveHelp', { studentId });
   lessonStore.teacherResolveHelp(studentId);
-  router.push('/teacher/lesson/group-python-a');
+  router.push(defaultLiveLessonRoute);
 };
 
 const closeWatchMode = () => {
-  router.push('/teacher/lesson/group-python-a');
+  router.push(defaultLiveLessonRoute);
 };
 
 // --- Magic: Live Cursor Broadcasting ---

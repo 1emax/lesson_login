@@ -4,6 +4,7 @@ import { useAppStore } from "@/stores/app";
 type TranslationKey =
   | "app.name"
   | "nav.student"
+  | "nav.students"
   | "nav.teacher"
   | "nav.lesson"
   | "nav.homework"
@@ -90,6 +91,7 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
   uk: {
     "app.name": "SkillForge",
     "nav.student": "Учень",
+    "nav.students": "Учні",
     "nav.teacher": "Вчитель",
     "nav.lesson": "Живий урок",
     "nav.homework": "ДЗ",
@@ -175,6 +177,7 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
   ru: {
     "app.name": "SkillForge",
     "nav.student": "Ученик",
+    "nav.students": "Ученики",
     "nav.teacher": "Учитель",
     "nav.lesson": "Живой урок",
     "nav.homework": "ДЗ",

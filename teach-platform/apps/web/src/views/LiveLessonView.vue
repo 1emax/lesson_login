@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useLessonStore, type StudentStatus } from '@/stores/lesson';
 import { api } from '@/api';
 import { socket } from '@/socket';
@@ -11,23 +11,22 @@ import { Eye } from '@lucide/vue';
 
 const lessonStore = useLessonStore();
 const router = useRouter();
+const route = useRoute();
 
 const openRequests = ref<any[]>([]);
 const teacherReplies = ref<Record<string, string>>({});
 const isRepairModalOpen = ref(false);
 const selectedRepairSkill = ref('');
-
-// Seed data to make sure the view looks high-fidelity as designed when no live socket is active
-const seededStudents = ref<any[]>([
-  { id: '1', name: 'Петро', avatarInitials: 'ПК', partId: 'p_python_objects', stepIndex: 2, status: 'help_requested', helpMessage: 'Не розумію чому помилка з комою', attempts: 5, lastActive: Date.now() },
-  { id: '2', name: 'Оля', avatarInitials: 'ОС', partId: 'p_python_objects', stepIndex: 1, status: 'stuck', attempts: 4, lastActive: Date.now() },
-  { id: '3', name: 'Діма', avatarInitials: 'ДМ', partId: 'p_python_variables', stepIndex: 5, status: 'stuck', attempts: 2, lastActive: Date.now() },
-  { id: '4', name: 'Маша', avatarInitials: 'МК', partId: 'p_python_objects', stepIndex: 4, status: 'active', attempts: 1, lastActive: Date.now() },
-  { id: '5', name: 'Сашко', avatarInitials: 'СЛ', partId: 'p_python_objects', stepIndex: 3, status: 'active', attempts: 2, lastActive: Date.now() },
-  { id: '6', name: 'Настя', avatarInitials: 'НВ', partId: 'p_python_objects', stepIndex: 2, status: 'active', attempts: 1, lastActive: Date.now() },
-  { id: '7', name: 'Олег', avatarInitials: 'ОП', partId: 'p_python_variables', stepIndex: 3, status: 'idle', attempts: 0, lastActive: Date.now() - 360000 },
-  { id: '8', name: 'Аня', avatarInitials: 'АБ', partId: 'p_python_objects', stepIndex: 4, status: 'active', attempts: 0, lastActive: Date.now() }
-]);
+const groupId = computed(() => String(route.params.groupId || 'g_python_a'));
+const lessonTitle = computed(() => {
+  if (lessonStore.currentGroupName) {
+    if (lessonStore.currentCourseLabel && !lessonStore.currentGroupName.includes(lessonStore.currentCourseLabel)) {
+      return `${lessonStore.currentCourseLabel} — ${lessonStore.currentGroupName}`;
+    }
+    return lessonStore.currentGroupName;
+  }
+  return '🐍 Python — Група А';
+});
 
 const fetchOpenRequests = async () => {
   try {
@@ -51,16 +50,8 @@ const submitAnswer = async (requestId: string, studentId: string) => {
   }
 };
 
-// Merged student list between real WebSocket students and high-fidelity mockups
 const students = computed(() => {
   const list = [...lessonStore.activeStudents];
-  
-  // Fill missing students from the seed array to match design
-  seededStudents.value.forEach(seed => {
-    if (!list.some(s => s.name === seed.name)) {
-      list.push(seed);
-    }
-  });
 
   // Sort by urgency: help_requested first, then stuck, then active, then idle
   return list.sort((a, b) => {
@@ -88,8 +79,29 @@ const stats = computed(() => {
   return { active, stuck, idle, help, total: students.value.length };
 });
 
+const errorPatterns = computed(() => {
+  const counts = new Map<string, number>();
+
+  students.value.forEach(student => {
+    if (student.status !== 'help_requested' && student.status !== 'stuck') return;
+    const message = (student.helpMessage || '').toLowerCase();
+    let label = 'потрібна індивідуальна перевірка';
+
+    if (message.includes('ком')) label = "пропущена кома в об'єкті";
+    else if (message.includes('undefined') || message.includes('змінн')) label = 'undefined variable';
+    else if (message.includes('function') || message.includes('функц')) label = 'функція не викликана';
+
+    counts.set(label, (counts.get(label) || 0) + 1);
+  });
+
+  return Array.from(counts.entries())
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 3);
+});
+
 // Ticking Timer
-const timerSeconds = ref(47 * 60 + 32);
+const timerSeconds = ref(0);
 const timerDisplay = computed(() => {
   const h = String(Math.floor(timerSeconds.value / 3600)).padStart(2, '0');
   const m = String(Math.floor((timerSeconds.value % 3600) / 60)).padStart(2, '0');
@@ -99,6 +111,10 @@ const timerDisplay = computed(() => {
 
 let timerInterval: any = null;
 const startTimer = () => {
+  if (lessonStore.currentStartedAt) {
+    const startedAt = new Date(lessonStore.currentStartedAt).getTime();
+    timerSeconds.value = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+  }
   timerInterval = setInterval(() => {
     timerSeconds.value++;
   }, 1000);
@@ -108,7 +124,7 @@ const startTimer = () => {
 const launchRepair = () => {
   if (!selectedRepairSkill.value) return;
   socket.emit('teacher:launchRepair', {
-    groupId: 'python-101',
+    groupId: groupId.value,
     skill: selectedRepairSkill.value
   });
   isRepairModalOpen.value = false;
@@ -120,7 +136,7 @@ const watchStudent = (studentId: string, studentName: string) => {
 };
 
 onMounted(async () => {
-  lessonStore.teacherJoinGroup('python-101');
+  await lessonStore.teacherJoinGroup(groupId.value);
   await fetchOpenRequests();
   startTimer();
 
@@ -142,7 +158,7 @@ onUnmounted(() => {
         <BaseButton variant="ghost" size="sm" @click="router.push('/teacher')">
           ← Завершити
         </BaseButton>
-        <span class="text-secondary font-medium">🐍 Python — Група А</span>
+        <span class="text-secondary font-medium">{{ lessonTitle }}</span>
       </div>
 
       <div class="lesson-timer">
@@ -208,8 +224,8 @@ onUnmounted(() => {
                 </div>
 
                 <div class="student-location mt-xs text-secondary text-xs">
-                  <span class="mr-1">📄 learning-screen</span>
-                  <span>Частина {{ student.partId.split('_').pop() }} • Крок {{ student.stepIndex }}</span>
+                  <span>📄 learning-screen</span>
+                  <span> • Частина {{ student.partId.split('_').pop() }} • Крок {{ student.stepIndex }}</span>
                 </div>
 
                 <div class="student-stats mt-xs flex gap-md text-xs text-muted">
@@ -242,20 +258,24 @@ onUnmounted(() => {
               </BaseCard>
             </div>
 
+            <div v-if="!lessonStore.isLoadingLiveLesson && students.length === 0" class="empty-live-state">
+              Учні ще не приєдналися до уроку.
+            </div>
+
             <!-- Error Patterns Summary -->
             <div class="error-patterns mt-xl">
               <h4 class="text-sm font-semibold text-muted mb-sm">📊 Часті помилки зараз</h4>
-              <div class="error-pattern-item flex items-center gap-md py-xs border-b border-border">
-                <span class="error-pattern-count">3</span>
-                <span class="text-secondary text-sm">пропущена кома в об'єкті</span>
+              <div 
+                v-for="(pattern, index) in errorPatterns"
+                :key="pattern.label"
+                class="error-pattern-item flex items-center gap-md py-xs"
+                :class="{ 'border-b border-border': index < errorPatterns.length - 1 }"
+              >
+                <span class="error-pattern-count">{{ pattern.count }}</span>
+                <span class="text-secondary text-sm">{{ pattern.label }}</span>
               </div>
-              <div class="error-pattern-item flex items-center gap-md py-xs border-b border-border">
-                <span class="error-pattern-count">2</span>
-                <span class="text-secondary text-sm">undefined variable</span>
-              </div>
-              <div class="error-pattern-item flex items-center gap-md py-xs">
-                <span class="error-pattern-count">1</span>
-                <span class="text-secondary text-sm">функція не викликана</span>
+              <div v-if="errorPatterns.length === 0" class="text-secondary text-sm py-xs">
+                Поки що немає повторюваних помилок.
               </div>
             </div>
           </div>
@@ -310,16 +330,6 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <!-- Resolved history section -->
-            <div class="mt-xl">
-              <div class="text-xs text-muted mb-sm font-medium">Вирішені раніше:</div>
-              <div class="py-xs border-b border-border font-mono text-xs text-muted">
-                ✅ <strong class="text-secondary">Маша</strong> — «що таке const» — 30 хв тому
-              </div>
-              <div class="py-xs font-mono text-xs text-muted">
-                ✅ <strong class="text-secondary">Діма</strong> — «console.log не працює» — 40 хв тому
-              </div>
-            </div>
           </aside>
         </div>
       </div>
@@ -461,6 +471,15 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 1rem;
+}
+
+.empty-live-state {
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--text-secondary);
+  padding: 2rem;
+  text-align: center;
+  background: rgba(148, 163, 184, 0.04);
 }
 
 .student-card {

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { api } from '../api';
+import { socket } from '../socket';
 
 export type Role = 'student' | 'teacher' | 'STUDENT' | 'TEACHER';
 
@@ -66,6 +67,7 @@ export const useAuthStore = defineStore('auth', () => {
   };
 
   const logout = () => {
+    socket.disconnect();
     user.value = null;
     localStorage.removeItem('skillforge-token');
   };

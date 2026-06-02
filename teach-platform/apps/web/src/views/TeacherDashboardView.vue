@@ -16,9 +16,13 @@ onMounted(async () => {
   await teacherStore.fetchDashboardData();
 });
 
-const navigateToLiveLesson = () => {
-  router.push('/teacher/lesson/group-python-a');
+const defaultLiveLessonGroupId = 'g_python_a';
+
+const navigateToLiveLesson = (groupId: string = defaultLiveLessonGroupId) => {
+  router.push(`/teacher/lesson/${groupId}`);
 };
+
+const teacherFirstName = computed(() => authStore.user?.name?.split(' ')[0] || t('nav.teacher'));
 
 const showApprovalBanner = ref(true);
 const showCreateCourseModal = ref(false);
@@ -113,7 +117,7 @@ const scrollToActivity = () => {
   <div class="container-wide mt-xl">
     <div class="mb-lg">
       <h1 class="mb-sm">{{ t('teacher.dashboard') }}</h1>
-      <p class="text-secondary text-lg">{{ t('student.welcome').replace('Маша', authStore.user?.name || t('nav.teacher')) }}!</p>
+      <p class="text-secondary text-lg">Привіт, {{ teacherFirstName }}!</p>
     </div>
 
     <!-- Pending approval banner -->
@@ -131,7 +135,7 @@ const scrollToActivity = () => {
         <div class="stat-value">{{ teacherStore.dashboardData.stats.totalStudents }}</div>
         <div class="stat-label">{{ t('teacher.stats.students') }}</div>
       </div>
-      <div class="stat-card card-interactive animate-slideUp stagger-2" @click="router.push('/teacher/lesson/group-python-a')">
+      <div class="stat-card card-interactive animate-slideUp stagger-2" @click="navigateToLiveLesson()">
         <div class="stat-icon">🟢</div>
         <div class="stat-value">{{ teacherStore.dashboardData.stats.onlineNow }}</div>
         <div class="stat-label">{{ t('teacher.stats.online') }}</div>
@@ -182,7 +186,7 @@ const scrollToActivity = () => {
                   ⚡ {{ group.helpNeededCount }} {{ t('teacher.groups.needHelp') }}
                 </div>
                 <div class="group-actions">
-                  <button @click="navigateToLiveLesson" class="btn btn-primary btn-sm">▶ {{ t('teacher.startLesson') }}</button>
+                  <button @click="navigateToLiveLesson(group.id)" class="btn btn-primary btn-sm">▶ {{ t('teacher.startLesson') }}</button>
                   <button class="btn btn-ghost btn-sm" @click="router.push('/teacher/users')">{{ t('teacher.groups.manage') }}</button>
                   <button class="btn btn-ghost btn-sm" @click="router.push('/teacher/analytics/ai')">{{ t('teacher.groups.report') }}</button>
                 </div>

@@ -267,6 +267,14 @@ export class CoursesService {
     const part = await this.prisma.coursePart.findUnique({
       where: { id: partId },
       include: {
+        theme: {
+          select: {
+            courseId: true,
+            course: {
+              select: { id: true, title: true, icon: true }
+            }
+          }
+        },
         steps: {
           orderBy: { order: 'asc' }
         }

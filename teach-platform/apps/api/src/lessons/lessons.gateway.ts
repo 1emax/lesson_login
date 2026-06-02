@@ -8,6 +8,7 @@ import {
   MessageBody,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { LessonsService } from './lessons.service';
 
 @WebSocketGateway({
   cors: {
@@ -17,6 +18,8 @@ import { Server, Socket } from 'socket.io';
 export class LessonsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server!: Server;
+
+  constructor(private lessonsService: LessonsService) {}
 
   handleConnection(client: Socket) {
     console.log(`Client connected: ${client.id}`);
@@ -39,18 +42,33 @@ export class LessonsGateway implements OnGatewayConnection, OnGatewayDisconnect 
 
   // Student emits their current status. We broadcast this to the group room.
   @SubscribeMessage('student:updateStatus')
-  handleStudentStatusUpdate(
+  async handleStudentStatusUpdate(
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: {
       groupId: string;
       studentId: string;
       name: string;
-      status: 'active' | 'stuck' | 'help_requested';
+      status: 'active' | 'idle' | 'stuck' | 'help_requested';
       partId: string;
       stepIndex: number;
       helpMessage?: string;
+      attempts?: number;
     }
   ) {
+    try {
+      await this.lessonsService.recordStudentStatus({
+        groupId: payload.groupId,
+        studentId: payload.studentId,
+        state: payload.status,
+        partId: payload.partId,
+        stepIndex: payload.stepIndex,
+        helpMessage: payload.helpMessage,
+        attempts: payload.attempts
+      });
+    } catch (error) {
+      console.error('Failed to persist student status update', error);
+    }
+
     // Broadcast to everyone in the group room (mostly the Teacher)
     this.server.to(`group:${payload.groupId}`).emit('group:studentStatus', payload);
   }
@@ -139,4 +157,3 @@ export class LessonsGateway implements OnGatewayConnection, OnGatewayDisconnect 
     this.server.to(`watch:${payload.studentId}`).emit('help:resolved', payload);
   }
 }
-

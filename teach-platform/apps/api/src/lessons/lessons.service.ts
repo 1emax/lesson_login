@@ -9,7 +9,15 @@ export class LessonsService {
     const session = await this.prisma.lessonSession.findFirst({
       where: { groupId, active: true },
       include: {
+        group: {
+          include: {
+            course: {
+              select: { id: true, title: true, icon: true }
+            }
+          }
+        },
         presences: {
+          orderBy: { joinedAt: "asc" },
           include: {
             user: {
               select: { id: true, name: true, avatarInitials: true }
@@ -32,9 +40,27 @@ export class LessonsService {
       data: { active: false, endedAt: new Date() }
     });
 
-    return this.prisma.lessonSession.create({
+    const session = await this.prisma.lessonSession.create({
       data: { groupId, active: true }
     });
+
+    const members = await this.prisma.groupMember.findMany({
+      where: { groupId },
+      select: { userId: true }
+    });
+
+    if (members.length > 0) {
+      await this.prisma.lessonPresence.createMany({
+        data: members.map(member => ({
+          sessionId: session.id,
+          userId: member.userId,
+          state: "idle"
+        })),
+        skipDuplicates: true
+      });
+    }
+
+    return this.getLiveLesson(groupId);
   }
 
   async endLesson(sessionId: string) {
@@ -73,6 +99,40 @@ export class LessonsService {
           select: { id: true, name: true, avatarInitials: true }
         }
       }
+    });
+  }
+
+  async recordStudentStatus(payload: {
+    groupId: string;
+    studentId: string;
+    state: string;
+    partId?: string;
+    stepIndex?: number;
+    helpMessage?: string;
+    attempts?: number;
+  }) {
+    let session = await this.prisma.lessonSession.findFirst({
+      where: { groupId: payload.groupId, active: true },
+      select: { id: true }
+    });
+
+    if (!session) {
+      session = await this.prisma.lessonSession.create({
+        data: { groupId: payload.groupId, active: true },
+        select: { id: true }
+      });
+    }
+
+    return this.updatePresence({
+      sessionId: session.id,
+      userId: payload.studentId,
+      state: payload.state,
+      codeSnapshot: JSON.stringify({
+        partId: payload.partId,
+        stepIndex: payload.stepIndex,
+        helpMessage: payload.helpMessage,
+        attempts: payload.attempts
+      })
     });
   }
 }

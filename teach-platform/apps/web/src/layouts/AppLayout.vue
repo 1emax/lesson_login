@@ -16,6 +16,9 @@ const router = useRouter();
 
 const isProfileOpen = ref(false);
 const isNotificationsOpen = ref(false);
+const role = computed(() => authStore.user?.role?.toString().toUpperCase());
+const homeRoute = computed(() => role.value === 'TEACHER' ? '/teacher' : '/student');
+const defaultLiveLessonRoute = '/teacher/lesson/g_python_a';
 
 const toggleProfile = (e: Event) => {
   e.stopPropagation();
@@ -27,14 +30,13 @@ const toggleNotifications = async (e: Event) => {
   e.stopPropagation();
   isNotificationsOpen.value = !isNotificationsOpen.value;
   isProfileOpen.value = false;
-  if (isNotificationsOpen.value && authStore.user?.role === 'TEACHER') {
+  if (isNotificationsOpen.value && role.value === 'TEACHER') {
     await teacherStore.fetchNotifications();
   }
 };
 
 const unreadNotificationsCount = computed(() => {
-  const role = authStore.user?.role?.toUpperCase();
-  if (role !== 'TEACHER') return 0;
+  if (role.value !== 'TEACHER') return 0;
   return teacherStore.notifications.filter(n => n.unread).length;
 });
 
@@ -43,7 +45,7 @@ const handleNotifClick = (item: any) => {
   if (item.id.startsWith('unlock_')) {
     router.push('/teacher');
   } else if (item.id.startsWith('help_') || item.id.startsWith('stuck_') || item.id.startsWith('comp_')) {
-    router.push('/teacher/lesson/group-python-a');
+    router.push(defaultLiveLessonRoute);
   }
 };
 
@@ -53,8 +55,7 @@ const logout = () => {
 };
 
 onMounted(async () => {
-  const role = authStore.user?.role?.toUpperCase();
-  if (role === 'TEACHER') {
+  if (role.value === 'TEACHER') {
     await teacherStore.fetchNotifications();
   }
   // Global click event to close dropdowns when clicking outside
@@ -71,19 +72,19 @@ onMounted(async () => {
     <header class="topbar">
       <div class="topbar-content">
         <!-- Logo -->
-        <router-link :to="authStore.user?.role === 'TEACHER' ? '/teacher' : '/student'" class="logo">
+        <router-link :to="homeRoute" class="logo">
           🎯 SkillForge
         </router-link>
 
         <!-- Navigation -->
         <nav class="topbar-nav hidden-mobile">
-          <template v-if="authStore.user?.role === 'STUDENT'">
+          <template v-if="role === 'STUDENT'">
             <router-link to="/student" class="nav-link" active-class="active">{{ t('nav.student') }}</router-link>
           </template>
-          <template v-if="authStore.user?.role === 'TEACHER'">
+          <template v-if="role === 'TEACHER'">
             <router-link to="/teacher" class="nav-link" active-class="active">{{ t('nav.teacher') }}</router-link>
-            <router-link to="/teacher/users" class="nav-link" active-class="active">{{ t('nav.student') }}</router-link>
-            <router-link to="/teacher/lesson/group-python-a" class="nav-link" active-class="active">{{ t('nav.lesson') }}</router-link>
+            <router-link to="/teacher/users" class="nav-link" active-class="active">{{ t('nav.students') }}</router-link>
+            <router-link :to="defaultLiveLessonRoute" class="nav-link" active-class="active">{{ t('nav.lesson') }}</router-link>
             <router-link to="/teacher/homework" class="nav-link" active-class="active">{{ t('nav.homework') }}</router-link>
             <router-link to="/teacher/analytics/ai" class="nav-link" active-class="active">{{ t('nav.analytics') }}</router-link>
           </template>
@@ -103,7 +104,7 @@ onMounted(async () => {
           </div>
 
           <!-- Notification Bell -->
-          <div v-if="authStore.user?.role === 'TEACHER'" style="position:relative;" id="notifWrapper" @click.stop>
+          <div v-if="role === 'TEACHER'" style="position:relative;" id="notifWrapper" @click.stop>
             <button class="notification-btn" @click="toggleNotifications">
               🔔
               <span v-if="unreadNotificationsCount > 0" class="notif-count">{{ unreadNotificationsCount }}</span>
