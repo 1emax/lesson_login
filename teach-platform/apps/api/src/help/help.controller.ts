@@ -5,6 +5,13 @@ interface AnswerHelpBody {
   response: string;
 }
 
+interface CreateHelpBody {
+  userId: string;
+  partId?: string;
+  stepId?: string;
+  message: string;
+}
+
 @Controller("help")
 export class HelpController {
   constructor(private readonly helpService: HelpService) {}
@@ -12,6 +19,11 @@ export class HelpController {
   @Get("open")
   listOpenRequests() {
     return this.helpService.listOpenRequests();
+  }
+
+  @Post("create")
+  createRequest(@Body() body: CreateHelpBody) {
+    return this.helpService.createRequest(body.userId, body.message, body.partId, body.stepId);
   }
 
   @Post(":helpRequestId/answer")

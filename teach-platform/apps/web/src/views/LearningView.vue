@@ -1,22 +1,35 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
+import { useRouter, useRoute } from 'vue-router';
 import { useWatchStore } from '@/stores/watch';
 import { useLessonStore } from '@/stores/lesson';
 import { useAuthStore } from '@/stores/auth';
 import { api } from '@/api';
+import { socket } from '@/socket';
 import BaseButton from '@/components/ui/BaseButton.vue';
 import ProgressBar from '@/components/ui/ProgressBar.vue';
 import TeacherCursor from '@/components/TeacherCursor.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import { Play, HelpCircle, ArrowLeft, ArrowRight, Eye, Sparkles } from '@lucide/vue';
 
+
 const router = useRouter();
+const route = useRoute();
 const watchStore = useWatchStore();
 const lessonStore = useLessonStore();
 const authStore = useAuthStore();
 
-const codeInput = ref(`// Створіть об'єкт dog з полями:\n// name, age, breed (порода)\n\nconst dog = {\n  \n};`);
+const partData = ref<any>(null);
+const currentStepIndex = ref(0);
+const currentStep = computed(() => partData.value?.steps?.[currentStepIndex.value]);
+const attempts = ref(1);
+
+const progressPct = computed(() => {
+  if (!partData.value?.steps?.length) return 0;
+  return Math.round(((currentStepIndex.value + 1) / partData.value.steps.length) * 100);
+});
+
+const codeInput = ref(`// Loading...`);
 const consoleOutput = ref<string>('');
 const isSubmitting = ref(false);
 const isCompleted = ref(false);
@@ -24,22 +37,169 @@ const isCompleted = ref(false);
 const isAiLoading = ref(false);
 const aiHint = ref<string | null>(null);
 
-const runCode = () => {
-  consoleOutput.value = "> run \n// No console.log output";
+onMounted(async () => {
+  window.addEventListener('mousemove', handleMouseMove);
+  const partId = route.params.partId as string || 'p_python_objects';
+  if (authStore.user?.role === 'student') {
+    lessonStore.emitStudentStatus(
+      authStore.user,
+      'active',
+      undefined,
+      partId,
+      currentStepIndex.value + 1,
+      attempts.value
+    );
+    watchStore.joinWatchRoom(authStore.user.id);
+    socket.on('help:resolved', () => {
+      if (authStore.user) {
+        lessonStore.emitStudentStatus(
+          authStore.user,
+          'active',
+          undefined,
+          partId,
+          currentStepIndex.value + 1,
+          attempts.value
+        );
+      }
+    });
+  }
+  
+  try {
+    const partId = route.params.partId || 'p_python_objects';
+    const res = await api.get(`/courses/parts/${partId}`);
+    partData.value = res.data;
+    const firstStep = res.data.steps?.[currentStepIndex.value];
+    if (firstStep) {
+      isCompleted.value = firstStep.type === 'EXPLANATION' || firstStep.type === 'EXAMPLE';
+      if (firstStep.exerciseJson) {
+        const exercise = JSON.parse(firstStep.exerciseJson);
+        loadDraftOrStarter(firstStep.id, exercise.starterCode || '');
+      } else {
+        try {
+          const content = JSON.parse(firstStep.contentJson || '{}');
+          codeInput.value = content.code || '';
+        } catch {
+          codeInput.value = '';
+        }
+      }
+    }
+  } catch (e) {
+    console.error('Failed to load part', e);
+  }
+});
+
+
+const runCode = async () => {
+  try {
+    const res = await api.post('/sandbox/run', { code: codeInput.value });
+    consoleOutput.value = `> run \n${res.data.stdout}\n${res.data.stderr}`;
+  } catch (e: any) {
+    consoleOutput.value = `> error \n${e.message}`;
+  }
 };
 
-const submitCode = () => {
+const submitCode = async () => {
   isSubmitting.value = true;
-  setTimeout(() => {
+  attempts.value++;
+  try {
+    const runRes = await api.post('/sandbox/run', { code: codeInput.value });
+    const output = runRes.data.stdout + '\n' + runRes.data.stderr;
+    
+    let isCorrect = false;
+    let assertionError = '';
+
+    if (currentStep.value?.exerciseJson) {
+      try {
+        const exercise = JSON.parse(currentStep.value.exerciseJson);
+        if (exercise.assertions && Array.isArray(exercise.assertions)) {
+          isCorrect = true;
+          for (const assertion of exercise.assertions) {
+            if (assertion.type === 'includes' && !codeInput.value.includes(assertion.value)) {
+              isCorrect = false;
+              assertionError = assertion.message || `Код має містити: ${assertion.value}`;
+              break;
+            }
+            if (assertion.type === 'output_includes' && !output.includes(assertion.value)) {
+              isCorrect = false;
+              assertionError = assertion.message || `Вивід має містити: ${assertion.value}`;
+              break;
+            }
+          }
+        } else if (exercise.expectedOutput) {
+          isCorrect = output.trim().includes(exercise.expectedOutput.trim());
+        } else {
+          isCorrect = output.includes("Барсік") || output.includes("dog") || (output.trim().length > 0 && !runRes.data.stderr);
+        }
+      } catch (e) {
+        isCorrect = output.includes("Барсік") || output.includes("dog");
+      }
+    } else {
+      isCorrect = output.includes("Барсік") || output.includes("dog");
+    }
+
+    let feedback = isCorrect ? '✅ Відмінно!' : '❌ Спробуй ще.';
+    if (!isCorrect && assertionError) {
+      feedback += `\n💡 ${assertionError}`;
+    }
+    consoleOutput.value = `> run \n${output}\n${feedback}`;
+    
+    if (authStore.user && currentStep.value) {
+      await api.post(`/courses/${partData.value.id}/steps/${currentStep.value.id}/submit`, {
+        userId: authStore.user.id,
+        code: codeInput.value,
+        isCorrect,
+        result: output
+      });
+    }
+
+    if (isCorrect) {
+      isCompleted.value = true;
+    }
+  } catch (e: any) {
+    consoleOutput.value = `> error \n${e.message}`;
+  } finally {
     isSubmitting.value = false;
-    isCompleted.value = true;
-    consoleOutput.value = "> run \n✅ Тести пройдено: 3/3\nВідмінно! Об'єкт створено правильно.";
-  }, 1000);
+  }
 };
 
-const requestHelp = () => {
-  if (authStore.user) {
-    lessonStore.studentRequestHelp(authStore.user.id, "Запит на допомогу відправлено вчителю.");
+const isHelpModalOpen = ref(false);
+const studentHelpMessage = ref('');
+const isSubmittingHelp = ref(false);
+
+const openHelpModal = () => {
+  studentHelpMessage.value = '';
+  isHelpModalOpen.value = true;
+};
+
+const submitHelpRequest = async () => {
+  if (!studentHelpMessage.value.trim() || !authStore.user) return;
+  isSubmittingHelp.value = true;
+  try {
+    const partId = route.params.partId as string || 'p_python_objects';
+    const stepId = currentStep.value?.id;
+    
+    await api.post('/help/create', {
+      userId: authStore.user.id,
+      partId,
+      stepId,
+      message: studentHelpMessage.value
+    });
+
+    lessonStore.studentRequestHelp(
+      authStore.user.id,
+      studentHelpMessage.value,
+      authStore.user.name,
+      partId,
+      currentStepIndex.value + 1,
+      attempts.value
+    );
+
+    isHelpModalOpen.value = false;
+    consoleOutput.value = `> terminal \n🆘 Запит допомоги надіслано вчителю!\nПовідомлення: "${studentHelpMessage.value}"`;
+  } catch (error) {
+    console.error('Failed to submit help request', error);
+  } finally {
+    isSubmittingHelp.value = false;
   }
 };
 
@@ -49,8 +209,8 @@ const askAiHelp = async () => {
   try {
     const res = await api.post('/prompts/diagnose', {
       code: codeInput.value,
-      language: 'javascript',
-      taskDescription: "Створіть об'єкт dog з полями name, age, breed"
+      language: 'python',
+      taskDescription: currentStep.value?.contentJson || "Допоможи мені"
     });
     aiHint.value = res.data.feedback;
   } catch (error) {
@@ -61,24 +221,142 @@ const askAiHelp = async () => {
   }
 };
 
-const nextStep = () => {
-  router.push('/student/course/python');
+const loadDraftOrStarter = (stepId: string, starterCode: string) => {
+  const draft = localStorage.getItem(`draft_${stepId}`);
+  if (draft) {
+    codeInput.value = draft;
+  } else {
+    codeInput.value = starterCode;
+  }
 };
 
-const handleMouseMove = (_e: MouseEvent) => {};
+const selectedOption = ref<string | null>(null);
 
-onMounted(() => {
-  window.addEventListener('mousemove', handleMouseMove);
+const selectOption = (opt: string) => {
+  selectedOption.value = opt;
+  const answer = parsedContent.value?.answer;
+  if (opt === answer) {
+    isCompleted.value = true;
+    consoleOutput.value = `> checkpoint \nВідповідь "${opt}" є ПРАВИЛЬНОЮ!\n✅ Відмінно! Натисніть "Наступний крок", щоб продовжити.`;
+  } else {
+    isCompleted.value = false;
+    consoleOutput.value = `> checkpoint \nВідповідь "${opt}" є НЕПРАВИЛЬНОЮ!\n❌ Спробуй ще.`;
+  }
+};
+
+const nextStep = () => {
+  if (currentStepIndex.value < partData.value.steps.length - 1) {
+    currentStepIndex.value++;
+    attempts.value = 1;
+    selectedOption.value = null;
+    isCompleted.value = false;
+    consoleOutput.value = '';
+  } else {
+    router.push('/student/course/c_python');
+  }
+};
+
+const handleMouseMove = (e: MouseEvent) => {
   if (authStore.user?.role === 'student') {
-    lessonStore.emitStudentStatus(authStore.user, 'active');
-    watchStore.joinWatchRoom(authStore.user.id);
+    const relativeX = e.clientX / window.innerWidth;
+    const relativeY = e.clientY / window.innerHeight;
+    socket.emit('student:cursorMove', {
+      studentId: authStore.user.id,
+      x: relativeX,
+      y: relativeY,
+      name: authStore.user.name
+    });
+  }
+};
+
+watch(codeInput, (newVal) => {
+  if (currentStep.value) {
+    localStorage.setItem(`draft_${currentStep.value.id}`, newVal);
+  }
+});
+
+watch(currentStepIndex, (newIdx) => {
+  selectedOption.value = null;
+  const step = partData.value?.steps?.[newIdx];
+  if (step) {
+    isCompleted.value = step.type === 'EXPLANATION' || step.type === 'EXAMPLE';
+    if (step.exerciseJson) {
+      try {
+        const exercise = JSON.parse(step.exerciseJson);
+        loadDraftOrStarter(step.id, exercise.starterCode || '');
+      } catch (e) {
+        codeInput.value = '';
+      }
+    } else {
+      try {
+        const content = JSON.parse(step.contentJson || '{}');
+        codeInput.value = content.code || '';
+      } catch (e) {
+        codeInput.value = '';
+      }
+    }
+  }
+});
+
+watch([codeInput, consoleOutput, currentStepIndex], () => {
+  if (authStore.user?.role === 'student') {
+    const partId = route.params.partId as string || 'p_python_objects';
+    lessonStore.emitStudentStatus(
+      authStore.user,
+      'active',
+      undefined,
+      partId,
+      currentStepIndex.value + 1,
+      attempts.value
+    );
+    socket.emit('student:workspaceUpdate', {
+      studentId: authStore.user.id,
+      code: codeInput.value,
+      consoleOutput: consoleOutput.value,
+      currentStepIndex: currentStepIndex.value,
+      attempts: attempts.value
+    });
+  }
+}, { deep: true });
+
+const lineNumbers = computed(() => {
+  const lines = codeInput.value.split('\n').length;
+  return Array.from({ length: Math.max(lines, 1) }, (_, i) => i + 1);
+});
+
+const handleTab = (e: KeyboardEvent) => {
+  e.preventDefault();
+  const target = e.target as HTMLTextAreaElement;
+  const start = target.selectionStart;
+  const end = target.selectionEnd;
+  const value = target.value;
+  codeInput.value = value.substring(0, start) + "  " + value.substring(end);
+  nextTick(() => {
+    target.selectionStart = target.selectionEnd = start + 2;
+  });
+};
+
+const parsedContent = computed(() => {
+  if (!currentStep.value?.contentJson) return {};
+  try {
+    return JSON.parse(currentStep.value.contentJson);
+  } catch (e) {
+    return {};
   }
 });
 
 onUnmounted(() => {
   window.removeEventListener('mousemove', handleMouseMove);
   if (authStore.user?.role === 'student') {
-    lessonStore.emitStudentStatus(authStore.user, 'idle');
+    const partId = route.params.partId as string || 'p_python_objects';
+    lessonStore.emitStudentStatus(
+      authStore.user,
+      'idle',
+      undefined,
+      partId,
+      currentStepIndex.value + 1,
+      attempts.value
+    );
   }
 });
 </script>
@@ -94,22 +372,24 @@ onUnmounted(() => {
     <!-- Top Navigation Bar -->
     <header class="learning-header">
       <div class="flex items-center gap-md">
-        <button class="btn-icon btn-ghost" @click="router.push('/student/course/python')">
+        <button class="btn-icon btn-ghost" @click="router.push('/student/course/c_python')">
           <ArrowLeft :size="20" />
         </button>
         <div>
-          <div class="text-xs text-muted">Python > Тема 2: Об'єкти</div>
-          <div class="font-bold">Частина 1: Створення об'єкта</div>
+          <div class="text-xs text-muted">Python > {{ partData?.title || 'Завантаження...' }}</div>
+          <div class="font-bold">Крок {{ currentStepIndex + 1 }}</div>
         </div>
       </div>
       
       <!-- Step dots -->
-      <div class="flex items-center gap-xs">
-        <div class="step-dot completed" title="Крок 1"></div>
-        <div class="step-dot completed" title="Крок 2"></div>
-        <div class="step-dot active" title="Крок 3"></div>
-        <div class="step-dot" title="Крок 4"></div>
-        <div class="step-dot" title="Крок 5"></div>
+      <div class="flex items-center gap-xs" v-if="partData">
+        <div 
+          v-for="(step, idx) in partData.steps" 
+          :key="step.id"
+          class="step-dot" 
+          :class="{ 'completed': idx < currentStepIndex, 'active': idx === currentStepIndex }"
+          :title="`Крок ${idx + 1}`"
+        ></div>
       </div>
     </header>
 
@@ -118,33 +398,33 @@ onUnmounted(() => {
       
       <!-- Left Panel: Content -->
       <div class="panel content-panel">
-        <h1 class="mb-md">Створення простого об'єкта</h1>
+        <h1 class="mb-md">{{ partData?.title }}</h1>
         
-        <p class="text-secondary mb-md">
-          Уяви, що об'єкт — це коробка, у якій лежать різні речі з підписами. Замість того, щоб створювати багато окремих змінних, ми об'єднуємо їх у єдину структуру.
+        <p v-if="parsedContent.text" class="text-secondary mb-md">
+          {{ parsedContent.text }}
         </p>
 
-        <div class="code-block mb-md">
+        <div v-if="parsedContent.code" class="code-block mb-md">
           <div class="code-label code-label--idea">Приклад</div>
-          <pre><code>const cat = {
-  name: "Барсік",
-  age: 3,
-  color: "рудий"
-};
-
-console.log(cat.name); // Виведе: Барсік</code></pre>
+          <pre><code>{{ parsedContent.code }}</code></pre>
         </div>
         
-        <div class="card card--glow mb-md">
+        <div v-if="parsedContent.question" class="card card--glow mb-md">
           <h4 class="mb-sm flex items-center gap-sm">
             <HelpCircle :size="16" class="text-accent" /> 
             Перевір себе
           </h4>
-          <p class="text-sm text-secondary mb-sm">Що виведе <code>console.log(cat.age)</code> з прикладу вище?</p>
+          <p class="text-sm text-secondary mb-sm">{{ parsedContent.question }}</p>
           <div class="flex gap-sm">
-            <button class="btn btn-secondary btn-sm">3</button>
-            <button class="btn btn-ghost btn-sm">"рудий"</button>
-            <button class="btn btn-ghost btn-sm">Помилка</button>
+            <button 
+              v-for="opt in parsedContent.options" 
+              :key="opt"
+              class="btn btn-sm"
+              :class="{ 'btn-primary': selectedOption === opt, 'btn-ghost': selectedOption !== opt }"
+              @click="selectOption(opt)"
+            >
+              {{ opt }}
+            </button>
           </div>
         </div>
       </div>
@@ -161,8 +441,11 @@ console.log(cat.name); // Виведе: Барсік</code></pre>
             <span class="text-xs text-muted">script.js</span>
           </div>
           
-          <div class="code-editor-body flex-1">
-            <textarea v-model="codeInput" spellcheck="false"></textarea>
+          <div class="code-editor-body flex-1 flex" style="display:flex;">
+            <div class="line-numbers-col font-mono text-muted text-xs select-none">
+              <div v-for="num in lineNumbers" :key="num" class="line-number">{{ num }}</div>
+            </div>
+            <textarea v-model="codeInput" spellcheck="false" class="editor-textarea flex-1" @keydown.tab="handleTab"></textarea>
           </div>
 
           <!-- Console Output -->
@@ -177,7 +460,7 @@ console.log(cat.name); // Виведе: Барсік</code></pre>
     <!-- Bottom Action Bar -->
     <footer class="learning-footer">
       <div class="flex-1 flex gap-sm">
-        <BaseButton variant="ghost" size="sm" @click="requestHelp">
+        <BaseButton variant="ghost" size="sm" @click="openHelpModal">
           <HelpCircle :size="16" /> Потрібна допомога
         </BaseButton>
         <BaseButton variant="secondary" size="sm" @click="askAiHelp" :isLoading="isAiLoading">
@@ -187,10 +470,10 @@ console.log(cat.name); // Виведе: Барсік</code></pre>
 
       <div class="flex-2 text-center px-lg">
         <div class="flex-between mb-xs">
-          <span class="text-xs text-muted">Крок 3 з 5</span>
-          <span class="text-xs text-muted">Спроба 1</span>
+          <span class="text-xs text-muted">Крок {{ currentStepIndex + 1 }} з {{ partData?.steps?.length || 0 }}</span>
+          <span class="text-xs text-muted">Спроба {{ attempts }}</span>
         </div>
-        <ProgressBar :progress="60" size="sm" />
+        <ProgressBar :progress="progressPct" size="sm" />
       </div>
 
       <div class="flex-1 flex justify-end gap-sm">
@@ -219,6 +502,31 @@ console.log(cat.name); // Виведе: Барсік</code></pre>
       
       <template #footer>
         <BaseButton variant="primary" @click="aiHint = null">Зрозуміло</BaseButton>
+      </template>
+    </BaseModal>
+
+    <!-- Student Help Request Modal -->
+    <BaseModal 
+      :isOpen="isHelpModalOpen" 
+      title="Потрібна допомога?" 
+      @close="isHelpModalOpen = false"
+    >
+      <div style="margin-bottom: 1.25rem;">
+        <p class="text-secondary text-sm mb-sm">Опишіть вчителю, з якими саме труднощами ви зіткнулися на цьому кроці:</p>
+        <textarea 
+          v-model="studentHelpMessage" 
+          placeholder="Що саме не зрозуміло? Наприклад: не знаю, куди поставити кому в об'єкті..." 
+          rows="4" 
+          class="input-base text-sm w-full"
+          style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); color: var(--text); padding: 0.60rem; border-radius: var(--radius-sm); outline: none; width: 100%; resize: none; box-sizing: border-box;"
+        ></textarea>
+      </div>
+      
+      <template #footer>
+        <BaseButton variant="ghost" @click="isHelpModalOpen = false">Скасувати</BaseButton>
+        <BaseButton variant="primary" :isLoading="isSubmittingHelp" @click="submitHelpRequest">
+          Відправити запит
+        </BaseButton>
       </template>
     </BaseModal>
   </div>
@@ -323,4 +631,37 @@ console.log(cat.name); // Виведе: Барсік</code></pre>
   color: var(--accent);
   font-family: monospace;
 }
+
+.line-numbers-col {
+  width: 35px;
+  background: rgba(15, 23, 42, 0.4);
+  border-right: 1px solid var(--border);
+  padding: 1rem 0;
+  text-align: right;
+  padding-right: 8px;
+  box-sizing: border-box;
+  font-family: monospace;
+}
+
+.line-number {
+  line-height: 1.6;
+  height: 22.4px;
+  color: var(--text-muted);
+}
+
+.editor-textarea {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: none;
+  resize: none;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 14px;
+  color: #e2e8f0;
+  padding: 1rem;
+  outline: none;
+  line-height: 1.6;
+  tab-size: 4;
+}
 </style>
+

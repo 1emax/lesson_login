@@ -1,72 +1,379 @@
 <script setup lang="ts">
+import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
-import type { Role } from '@/stores/auth';
-import BaseCard from '@/components/ui/BaseCard.vue';
-import BaseButton from '@/components/ui/BaseButton.vue';
-import { User, Shield } from '@lucide/vue';
 
 const router = useRouter();
 const authStore = useAuthStore();
 
-const handleLogin = (role: Role) => {
-  authStore.login(role);
-  if (role === 'student') {
-    router.push('/student');
-  } else {
-    router.push('/teacher');
+const activeView = ref<'login' | 'register' | 'success'>('login');
+const showPassword = ref(false);
+
+const loginEmail = ref('');
+const loginPassword = ref('');
+
+const regName = ref('');
+const regEmail = ref('');
+const regPassword = ref('');
+
+const handleLogin = async () => {
+  if (!loginEmail.value || !loginPassword.value) return;
+  
+  try {
+    const user = await authStore.login({ email: loginEmail.value, password: loginPassword.value });
+    if (user && (user.role === 'TEACHER' || user.role === 'teacher')) {
+      router.push('/teacher');
+    } else if (user) {
+      router.push('/student');
+    }
+  } catch (e) {
+    alert('Помилка входу. Перевірте email або пароль.');
   }
 };
+
+const handleRegister = async () => {
+  if (!regName.value || !regEmail.value || !regPassword.value) return;
+
+  try {
+    await authStore.register({ 
+      name: regName.value, 
+      email: regEmail.value, 
+      password: regPassword.value 
+    });
+    activeView.value = 'success';
+  } catch (e) {
+    alert('Помилка реєстрації. Можливо, email вже використовується.');
+  }
+};
+
+const passwordStrength = computed(() => {
+  const len = regPassword.value.length;
+  if (len === 0) return { pct: 0, color: 'transparent', label: '' };
+  if (len < 4) return { pct: 20, color: '#ef4444', label: 'Дуже слабкий' };
+  if (len < 6) return { pct: 40, color: '#f97316', label: 'Слабкий' };
+  if (len < 8) return { pct: 60, color: '#fbbf24', label: 'Середній' };
+  if (len < 12) return { pct: 80, color: '#34d399', label: 'Хороший' };
+  return { pct: 100, color: '#22c55e', label: 'Відмінний' };
+});
+
+const isDark = ref(true); // Default to dark, assuming handled by parent layout normally
 </script>
 
 <template>
-  <div class="login-wrapper">
-    <BaseCard class="login-card" glow>
-      
-      <div class="text-center mb-xl">
-        <div class="logo text-2xl mb-sm flex justify-center items-center gap-sm">
-          <span>🎯</span> SkillForge
+<div class="login-page">
+  <div class="orb-3"></div>
+
+  <div class="login-card">
+    <!-- === LOGIN VIEW === -->
+    <div v-if="activeView === 'login'" class="login-view active">
+      <div class="login-logo">
+        <span class="logo-icon">🎯</span>
+        <h1>SkillForge</h1>
+      </div>
+      <p class="login-tagline">Платформа для навчання програмуванню</p>
+
+      <form class="login-form" @submit.prevent="handleLogin">
+        <div class="form-group">
+          <div class="input-with-icon">
+            <span class="input-icon">✉️</span>
+            <input type="email" v-model="loginEmail" placeholder="Електронна пошта" autocomplete="email" required>
+          </div>
         </div>
-        <p class="text-secondary text-sm">Виберіть роль для входу в систему</p>
+
+        <div class="form-group">
+          <div class="input-with-icon">
+            <span class="input-icon">🔒</span>
+            <input :type="showPassword ? 'text' : 'password'" v-model="loginPassword" placeholder="Пароль" autocomplete="current-password" required>
+            <button type="button" class="password-toggle" @click="showPassword = !showPassword" aria-label="Показати пароль">{{ showPassword ? '🙈' : '👁️' }}</button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block btn-lg">
+          Увійти
+        </button>
+      </form>
+
+      <div class="login-switch">
+        Немає акаунту? <a @click.prevent="activeView = 'register'">Зареєструватися →</a>
       </div>
 
-      <div class="flex-col gap-md mb-lg">
-        <BaseButton block size="lg" variant="primary" @click="handleLogin('student')">
-          <User :size="20" /> Увійти як Студент
-        </BaseButton>
+      <div class="login-footer">
+        <div class="flex items-center gap-md" style="justify-content:center;">
+          <div class="lang-toggle">
+            <button class="active">🇺🇦 UA</button>
+            <button>RU</button>
+          </div>
+          <button class="theme-toggle" aria-label="Змінити тему">
+            <span class="theme-icon">{{ isDark ? '🌙' : '☀️' }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
 
-        <BaseButton block size="lg" variant="secondary" @click="handleLogin('teacher')">
-          <Shield :size="20" /> Увійти як Вчитель
-        </BaseButton>
+    <!-- === REGISTER VIEW === -->
+    <div v-else-if="activeView === 'register'" class="login-view active">
+      <div class="login-logo">
+        <span class="logo-icon">🎯</span>
+        <h1>SkillForge</h1>
+      </div>
+      <p class="login-tagline">Створіть акаунт для навчання</p>
+
+      <form class="login-form" @submit.prevent="handleRegister">
+        <div class="form-group">
+          <div class="input-with-icon">
+            <span class="input-icon">👤</span>
+            <input type="text" v-model="regName" placeholder="Ім'я для відображення" autocomplete="name" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="input-with-icon">
+            <span class="input-icon">✉️</span>
+            <input type="email" v-model="regEmail" placeholder="Електронна пошта" autocomplete="email" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="input-with-icon">
+            <span class="input-icon">🔒</span>
+            <input :type="showPassword ? 'text' : 'password'" v-model="regPassword" placeholder="Пароль" autocomplete="new-password" required>
+            <button type="button" class="password-toggle" @click="showPassword = !showPassword" aria-label="Показати пароль">{{ showPassword ? '🙈' : '👁️' }}</button>
+          </div>
+          <div class="strength-bar">
+            <div class="strength-bar-fill" :style="{ width: passwordStrength.pct + '%', background: passwordStrength.color }"></div>
+          </div>
+          <span class="text-xs text-muted" :style="{ color: passwordStrength.color }">{{ passwordStrength.label }}</span>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block btn-lg">
+          Зареєструватися
+        </button>
+      </form>
+
+      <div class="login-switch">
+        Вже є акаунт? <a @click.prevent="activeView = 'login'">Увійти →</a>
       </div>
 
-      <p class="text-xs text-muted text-center mt-xl">
-        Демонстраційна версія платформи. <br/>Всі дані є локальними та скидаються після оновлення сторінки.
-      </p>
+      <div class="login-footer">
+        <div class="lang-toggle" style="justify-content:center; display:flex;">
+          <button class="active">🇺🇦 UA</button>
+          <button>RU</button>
+        </div>
+      </div>
+    </div>
 
-    </BaseCard>
+    <!-- === SUCCESS VIEW === -->
+    <div v-else class="login-view active">
+      <div class="success-state">
+        <span class="success-icon">🎉</span>
+        <h2>Дякуємо за реєстрацію!</h2>
+        <p>Очікуйте підтвердження від вчителя.</p>
+        <p class="text-muted text-sm mt-md">Ми повідомимо вас, коли ваш акаунт буде активовано.</p>
+        <div class="mt-lg">
+          <button class="btn btn-secondary" @click.prevent="activeView = 'login'">← Повернутися до входу</button>
+        </div>
+      </div>
+    </div>
   </div>
+</div>
 </template>
 
 <style scoped>
-.login-wrapper {
+/* --- Login-specific styles --- */
+.login-page {
+  min-height: 100vh;
   display: flex;
-  justify-content: center;
   align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  padding: 2rem 1rem;
   width: 100%;
+}
+
+/* Animated background orbs */
+.login-page::before,
+.login-page::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.35;
+  z-index: 0;
+  pointer-events: none;
+}
+.login-page::before {
+  width: 500px;
+  height: 500px;
+  background: radial-gradient(circle, #6366f1 0%, transparent 70%);
+  top: -150px;
+  right: -100px;
+  animation: float 20s ease-in-out infinite;
+}
+.login-page::after {
+  width: 400px;
+  height: 400px;
+  background: radial-gradient(circle, #7c3aed 0%, transparent 70%);
+  bottom: -120px;
+  left: -80px;
+  animation: float 25s ease-in-out infinite reverse;
+}
+
+.orb-3 {
+  position: absolute;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ec4899 0%, transparent 70%);
+  filter: blur(80px);
+  opacity: 0.2;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  animation: float 30s ease-in-out infinite;
+  z-index: 0;
+  pointer-events: none;
 }
 
 .login-card {
+  background: rgba(17, 24, 39, 0.55);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(148, 163, 184, 0.1);
+  border-radius: var(--radius-2xl);
+  padding: 2.5rem 2.25rem;
   width: 100%;
-  padding: 3rem 2rem;
-  background: rgba(13, 17, 23, 0.7);
+  max-width: 420px;
+  position: relative;
+  z-index: 1;
+  animation: slideUp 0.5s ease;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
 }
 
-.logo {
-  font-weight: 800;
-  background: linear-gradient(135deg, var(--accent-bright), var(--accent), #c084fc);
+.login-logo {
+  text-align: center;
+  margin-bottom: 0.5rem;
+}
+.login-logo .logo-icon { font-size: 2.5rem; display: block; margin-bottom: 0.5rem; }
+.login-logo h1 {
+  font-size: 1.75rem;
+  background: linear-gradient(135deg, #a5b4fc, #818cf8, #c084fc);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+  margin: 0;
+}
+.login-tagline {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin-bottom: 2rem;
+}
+
+.login-form .form-group { margin-bottom: 1.15rem; }
+
+.login-form .input-with-icon input {
+  padding-left: 2.75rem;
+  height: 48px;
+  border-radius: var(--radius-md);
+  background: rgba(6, 9, 15, 0.5);
+  width: 100%;
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.9rem;
+  outline: none;
+}
+.login-form .input-with-icon input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.login-form .btn-primary {
+  height: 48px;
+  font-size: 1rem;
+  border-radius: var(--radius-md);
+}
+
+.login-switch {
+  text-align: center;
+  margin-top: 1.5rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.login-switch a {
+  color: var(--accent-bright);
+  font-weight: 600;
+  cursor: pointer;
+}
+.login-switch a:hover { text-decoration: underline; }
+
+.login-footer {
+  text-align: center;
+  margin-top: 2rem;
+}
+
+/* --- Views transition --- */
+.login-view {
+  animation: fadeIn 0.35s ease;
+}
+
+/* --- Post-register state --- */
+.success-state {
+  text-align: center;
+  padding: 1.5rem 0;
+}
+.success-state .success-icon {
+  font-size: 4rem;
+  display: block;
+  margin-bottom: 1rem;
+  animation: float 3s ease-in-out infinite;
+}
+.success-state h2 { margin-bottom: 0.75rem; color: var(--text-bright); }
+.success-state p { color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0; }
+
+@keyframes float {
+  0% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-20px) rotate(5deg); }
+  100% { transform: translateY(0px) rotate(0deg); }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.theme-toggle {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1.25rem;
+}
+
+.lang-toggle {
+  display: flex;
+  background: rgba(6, 9, 15, 0.5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.lang-toggle button {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.lang-toggle button.active {
+  background: rgba(148, 163, 184, 0.15);
+  color: var(--text-bright);
 }
 </style>

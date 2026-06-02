@@ -13,13 +13,11 @@ const courseStore = useCourseStore();
 const router = useRouter();
 
 onMounted(async () => {
-  if (!courseStore.courseData) {
-    await courseStore.fetchCourse('c_python');
-  }
+  await courseStore.fetchStudentProgress();
 });
 
-const navigateToCourse = () => {
-  router.push('/student/course/python');
+const handleCourseAction = (courseId: string) => {
+  router.push(`/student/course/${courseId}`);
 };
 </script>
 
@@ -32,83 +30,119 @@ const navigateToCourse = () => {
     </div>
 
     <!-- Stats Row -->
-    <div class="grid-4 mb-xl">
+    <div v-if="courseStore.studentProgress" class="grid-4 mb-xl">
       <BaseCard class="stat-card">
         <Flame class="stat-icon text-warning mb-sm" :size="28" />
-        <div class="stat-value">3</div>
+        <div class="stat-value">{{ courseStore.studentProgress.stats.streak }}</div>
         <div class="stat-label">дні поспіль</div>
       </BaseCard>
       
       <BaseCard class="stat-card">
         <Star class="stat-icon text-accent mb-sm" :size="28" />
-        <div class="stat-value">14</div>
+        <div class="stat-value">{{ courseStore.studentProgress.stats.completedParts }}</div>
         <div class="stat-label">частин пройдено</div>
       </BaseCard>
 
       <BaseCard class="stat-card">
         <Clock class="stat-icon text-info mb-sm" :size="28" />
-        <div class="stat-value">4.5</div>
+        <div class="stat-value">{{ courseStore.studentProgress.stats.timeSpent }}</div>
         <div class="stat-label">год цього тижня</div>
       </BaseCard>
 
       <BaseCard class="stat-card">
         <TrendingUp class="stat-icon text-success mb-sm" :size="28" />
-        <div class="stat-value">72%</div>
+        <div class="stat-value">{{ courseStore.studentProgress.stats.overallProgress }}%</div>
         <div class="stat-label">загальний прогрес</div>
       </BaseCard>
     </div>
 
     <!-- Main Content: Course Cards -->
-    <h2 class="mb-md">Мої курсу</h2>
-    <div class="grid-2">
-      <!-- Active Course -->
-      <BaseCard v-if="courseStore.courseData" interactive statusLine="accent" @click="navigateToCourse">
+    <h2 class="mb-md">Мої курси</h2>
+    <div v-if="courseStore.studentProgress?.courses && courseStore.studentProgress.courses.length > 0" class="grid-2">
+      <BaseCard 
+        v-for="course in courseStore.studentProgress.courses" 
+        :key="course.id"
+        interactive 
+        :statusLine="course.progress > 0 ? 'accent' : undefined" 
+        @click="handleCourseAction(course.id)"
+      >
         <div class="flex-between mb-md">
           <div class="flex items-center gap-sm">
-            <span class="text-xl">{{ courseStore.courseData.icon }}</span>
-            <h3 class="m-0">{{ courseStore.courseData.title }}</h3>
+            <span class="text-xl">{{ course.icon }}</span>
+            <h3 class="m-0">{{ course.title }}</h3>
           </div>
-          <span class="text-xs text-muted">2 години тому</span>
+          <span class="text-xs text-muted">{{ course.lastActive }}</span>
         </div>
         
-        <p class="text-secondary mb-md">Поточна: Тема 2 — Об'єкти</p>
+        <p class="text-secondary mb-md">Поточна: {{ course.currentTheme }}</p>
         
         <div class="mb-lg">
           <div class="flex-between mb-xs">
             <span class="text-xs text-muted">Прогрес курсу</span>
-            <span class="text-xs text-accent font-bold">72%</span>
+            <span class="text-xs text-accent font-bold">{{ course.progress }}%</span>
           </div>
-          <ProgressBar :progress="72" size="sm" />
+          <ProgressBar :progress="course.progress" size="sm" />
         </div>
 
-        <BaseButton block @click.stop="navigateToCourse">Продовжити →</BaseButton>
+        <BaseButton 
+          block 
+          :variant="course.progress > 0 ? 'primary' : 'secondary'"
+          @click.stop="handleCourseAction(course.id)"
+        >
+          {{ course.progress > 0 ? 'Продовжити →' : 'Почати курс' }}
+        </BaseButton>
       </BaseCard>
+    </div>
+    <div v-else class="text-secondary text-center p-xl">
+      Не знайдено доступних курсів.
+    </div>
 
-      <!-- New Course Idea -->
-      <BaseCard interactive>
-        <div class="flex-between mb-md">
-          <div class="flex items-center gap-sm">
-            <span class="text-xl">🌐</span>
-            <h3 class="m-0">Web Front-end</h3>
+    <!-- Quick Diagnostics Action -->
+    <div class="mt-xl mb-xl">
+      <h2 class="mb-md">⚡ Швидкі дії</h2>
+      <BaseCard class="diagnostic-card animate-pulse-border">
+        <div class="flex-between items-center flex-wrap gap-md">
+          <div>
+            <h3 class="m-0 text-bright">🧪 Доступна діагностика: Python — Змінні та функції</h3>
+            <p class="text-secondary text-sm mb-0 mt-xs">Перевірте свої залишкові знання за 5 хвилин та отримайте додаткові очки навичок!</p>
           </div>
-          <span class="text-xs text-muted">Новий</span>
+          <BaseButton variant="primary" size="sm" @click="handleCourseAction('c_python')">
+            Пройти (5 хв)
+          </BaseButton>
         </div>
-        
-        <p class="text-secondary mb-md">Основи HTML, CSS та створення перших сайтів.</p>
-        
-        <div class="mb-lg">
-          <div class="flex-between mb-xs">
-            <span class="text-xs text-muted">Прогрес курсу</span>
-            <span class="text-xs font-bold">0%</span>
-          </div>
-          <ProgressBar :progress="0" size="sm" />
-        </div>
-
-        <BaseButton block variant="secondary">Почати курс</BaseButton>
       </BaseCard>
+    </div>
+
+    <!-- Recent Achievements -->
+    <div class="mt-xl pb-xl">
+      <h2 class="mb-md">🏆 Досягнення</h2>
+      <div class="flex gap-md flex-wrap">
+        <div class="badge-card card flex-center gap-xs">
+          <span class="text-xl">🚀</span>
+          <div>
+            <div class="font-bold text-sm">Швидкий старт</div>
+            <div class="text-xs text-muted">Завершено 1-й крок</div>
+          </div>
+        </div>
+        <div class="badge-card card flex-center gap-xs">
+          <span class="text-xl">💎</span>
+          <div>
+            <div class="font-bold text-sm">Перший об'єкт</div>
+            <div class="text-xs text-muted">Створено JS об'єкт</div>
+          </div>
+        </div>
+        <div class="badge-card card flex-center gap-xs">
+          <span class="text-xl">🔥</span>
+          <div>
+            <div class="font-bold text-sm">Ніколи не здаюсь</div>
+            <div class="text-xs text-muted">5 спроб до перемоги</div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </template>
+
 
 <style scoped>
 .stat-card {
@@ -141,4 +175,42 @@ const navigateToCourse = () => {
   font-size: 0.8rem;
   color: var(--text-muted);
 }
+
+.diagnostic-card {
+  padding: 1.5rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.animate-pulse-border {
+  animation: pulse-border 2s infinite alternate;
+}
+
+@keyframes pulse-border {
+  0% {
+    box-shadow: 0 0 5px rgba(99, 102, 241, 0.2);
+    border-color: var(--border);
+  }
+  100% {
+    box-shadow: 0 0 15px rgba(99, 102, 241, 0.5);
+    border-color: var(--accent);
+  }
+}
+
+.badge-card {
+  padding: 0.75rem 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  transition: all var(--transition);
+}
+
+.badge-card:hover {
+  border-color: var(--border-hover);
+  transform: translateY(-2px);
+}
+
 </style>

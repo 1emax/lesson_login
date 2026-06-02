@@ -1,4 +1,4 @@
-import { Controller, Post, Body } from "@nestjs/common";
+import { Controller, Post, Get, Body } from "@nestjs/common";
 import { PromptsService } from "./prompts.service";
 
 @Controller("prompts")
@@ -13,6 +13,11 @@ export class PromptsController {
   @Post("diagnose")
   diagnose(@Body() body: { code: string, errorMsg: string, task: string }) {
     return this.promptsService.diagnoseStudentStruggle(body.code, body.errorMsg, body.task);
+  }
+
+  @Get("analytics")
+  getAnalytics() {
+    return this.promptsService.getAnalytics();
   }
 }
 

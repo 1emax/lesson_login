@@ -28,5 +28,26 @@ export class CoursesController {
   ) {
     return this.coursesService.updateProgress(userId, partId, status);
   }
+  @Post(":partId/steps/:stepId/submit")
+  submitStep(
+    @Param("partId") partId: string,
+    @Param("stepId") stepId: string,
+    @Body("userId") userId: string,
+    @Body("code") code: string,
+    @Body("isCorrect") isCorrect: boolean,
+    @Body("result") result: string
+  ) {
+    return this.coursesService.submitStep(userId, stepId, code, isCorrect, result);
+  }
+
+  @Get("parts/:partId")
+  getPart(@Param("partId") partId: string) {
+    return this.coursesService.getPart(partId);
+  }
+
+  @Post()
+  createCourse(@Body() payload: { title: string; icon?: string; description?: string }) {
+    return this.coursesService.createCourse(payload);
+  }
 }
 

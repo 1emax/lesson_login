@@ -27,6 +27,7 @@ export interface Course {
 export const useCourseStore = defineStore('course', () => {
   const courseData = ref<Course | null>(null);
   const progress = ref<Record<string, ProgressState>>({});
+  const studentProgress = ref<any>(null);
   const authStore = useAuthStore();
 
   const fetchCourse = async (courseId: string) => {
@@ -40,6 +41,15 @@ export const useCourseStore = defineStore('course', () => {
       }
     } catch (e) {
       console.error('Failed to fetch course', e);
+    }
+  };
+
+  const fetchStudentProgress = async () => {
+    try {
+      const res = await api.get('/students/my-progress');
+      studentProgress.value = res.data;
+    } catch (e) {
+      console.error('Failed to fetch student progress', e);
     }
   };
 
@@ -75,7 +85,9 @@ export const useCourseStore = defineStore('course', () => {
   return {
     courseData,
     progress,
+    studentProgress,
     fetchCourse,
+    fetchStudentProgress,
     requestUnlock,
     teacherApproveUnlock,
     completePart

@@ -46,7 +46,45 @@ type TranslationKey =
   | "common.settings"
   | "common.theme"
   | "common.language"
-  | "common.back";
+  | "common.back"
+  | "teacher.stats.students"
+  | "teacher.stats.online"
+  | "teacher.stats.help"
+  | "teacher.stats.lessons"
+  | "teacher.banner.unlock"
+  | "teacher.banner.approve"
+  | "teacher.banner.view"
+  | "teacher.groups.new"
+  | "teacher.groups.createTitle"
+  | "teacher.groups.placeholderName"
+  | "teacher.groups.labelName"
+  | "teacher.groups.labelCourse"
+  | "teacher.groups.labelStudents"
+  | "teacher.groups.selectCourse"
+  | "teacher.groups.noStudents"
+  | "teacher.groups.topic"
+  | "teacher.groups.lastLesson"
+  | "teacher.groups.noData"
+  | "teacher.groups.needHelp"
+  | "teacher.groups.manage"
+  | "teacher.groups.report"
+  | "teacher.quick.title"
+  | "teacher.quick.createCourse"
+  | "teacher.quick.editContent"
+  | "teacher.quick.aiGen"
+  | "teacher.quick.homework"
+  | "teacher.heatmap.good"
+  | "teacher.heatmap.medium"
+  | "teacher.heatmap.weak"
+  | "teacher.modal.title"
+  | "teacher.modal.name"
+  | "teacher.modal.icon"
+  | "teacher.modal.desc"
+  | "teacher.modal.cancel"
+  | "teacher.modal.create"
+  | "teacher.notif.title"
+  | "teacher.notif.empty"
+  | "teacher.activity.empty";
 
 const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
   uk: {
@@ -94,7 +132,45 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
     "common.settings": "Налаштування",
     "common.theme": "Тема",
     "common.language": "Мова",
-    "common.back": "Назад"
+    "common.back": "Назад",
+    "teacher.stats.students": "учні",
+    "teacher.stats.online": "онлайн зараз",
+    "teacher.stats.help": "запити допомоги",
+    "teacher.stats.lessons": "уроків цього тижня",
+    "teacher.banner.unlock": "запит на розблокування",
+    "teacher.banner.approve": "нових учні очікують підтвердження",
+    "teacher.banner.view": "Переглянути",
+    "teacher.groups.new": "Нова група",
+    "teacher.groups.createTitle": "Створити нову групу",
+    "teacher.groups.placeholderName": "Наприклад: Python — Група В",
+    "teacher.groups.labelName": "Назва групи",
+    "teacher.groups.labelCourse": "Навчальна програма (Курс)",
+    "teacher.groups.labelStudents": "Учні групи",
+    "teacher.groups.selectCourse": "Оберіть курс...",
+    "teacher.groups.noStudents": "Немає доступних учнів",
+    "teacher.groups.topic": "Поточна тема",
+    "teacher.groups.lastLesson": "Останній урок",
+    "teacher.groups.noData": "Немає даних",
+    "teacher.groups.needHelp": "учні потребують допомоги",
+    "teacher.groups.manage": "Керувати",
+    "teacher.groups.report": "Звіт",
+    "teacher.quick.title": "Швидкі дії",
+    "teacher.quick.createCourse": "Створити курс",
+    "teacher.quick.editContent": "Редагувати контент",
+    "teacher.quick.aiGen": "AI Генерація",
+    "teacher.quick.homework": "Домашня робота",
+    "teacher.heatmap.good": "Добре",
+    "teacher.heatmap.medium": "Середньо",
+    "teacher.heatmap.weak": "Слабко",
+    "teacher.modal.title": "Створити новий курс",
+    "teacher.modal.name": "Назва курсу",
+    "teacher.modal.icon": "Іконка (Emoji)",
+    "teacher.modal.desc": "Опис курсу",
+    "teacher.modal.cancel": "Скасувати",
+    "teacher.modal.create": "Створити",
+    "teacher.notif.title": "Сповіщення",
+    "teacher.notif.empty": "Немає нових сповіщень",
+    "teacher.activity.empty": "Поки що немає активності"
   },
   ru: {
     "app.name": "SkillForge",
@@ -141,7 +217,45 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
     "common.settings": "Настройки",
     "common.theme": "Тема",
     "common.language": "Язык",
-    "common.back": "Назад"
+    "common.back": "Назад",
+    "teacher.stats.students": "ученики",
+    "teacher.stats.online": "онлайн сейчас",
+    "teacher.stats.help": "запросы помощи",
+    "teacher.stats.lessons": "уроков на этой неделе",
+    "teacher.banner.unlock": "запрос на разблокировку",
+    "teacher.banner.approve": "новых учеников ожидают подтверждения",
+    "teacher.banner.view": "Просмотреть",
+    "teacher.groups.new": "Новая группа",
+    "teacher.groups.createTitle": "Создать новую группу",
+    "teacher.groups.placeholderName": "Например: Python — Группа В",
+    "teacher.groups.labelName": "Название группы",
+    "teacher.groups.labelCourse": "Учебная программа (Курс)",
+    "teacher.groups.labelStudents": "Ученики группы",
+    "teacher.groups.selectCourse": "Выберите курс...",
+    "teacher.groups.noStudents": "Нет доступных учеников",
+    "teacher.groups.topic": "Текущая тема",
+    "teacher.groups.lastLesson": "Последний урок",
+    "teacher.groups.noData": "Нет данных",
+    "teacher.groups.needHelp": "ученика нуждаются в помощи",
+    "teacher.groups.manage": "Управлять",
+    "teacher.groups.report": "Отчет",
+    "teacher.quick.title": "Быстрые действия",
+    "teacher.quick.createCourse": "Создать курс",
+    "teacher.quick.editContent": "Редактировать контент",
+    "teacher.quick.aiGen": "AI Генерация",
+    "teacher.quick.homework": "Домашняя работа",
+    "teacher.heatmap.good": "Хорошо",
+    "teacher.heatmap.medium": "Средне",
+    "teacher.heatmap.weak": "Слабо",
+    "teacher.modal.title": "Создать новый курс",
+    "teacher.modal.name": "Название курса",
+    "teacher.modal.icon": "Иконка (Emoji)",
+    "teacher.modal.desc": "Описание курса",
+    "teacher.modal.cancel": "Отмена",
+    "teacher.modal.create": "Создать",
+    "teacher.notif.title": "Уведомления",
+    "teacher.notif.empty": "Нет новых уведомлений",
+    "teacher.activity.empty": "Пока нет активности"
   }
 };
 

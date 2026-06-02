@@ -3,7 +3,78 @@ import BaseButton from '@/components/ui/BaseButton.vue';
 import { useRouter } from 'vue-router';
 import { ArrowLeft, Edit3, Trash2, RefreshCw } from '@lucide/vue';
 
+import { ref } from 'vue';
+import { api } from '@/api';
+
 const router = useRouter();
+
+const generatedTask = ref<any>(null);
+const isGenerating = ref(false);
+
+const isPublishing = ref(false);
+const message = ref('');
+
+const generateIndividualTask = async () => {
+  isGenerating.value = true;
+  try {
+    const res = await api.post('/prompts/generate-homework', {
+      weakConcepts: ['синтаксис об\'єкта'],
+      currentTopic: 'Створення об\'єктів'
+    });
+    generatedTask.value = res.data;
+  } catch (error) {
+    console.error('Failed to generate task', error);
+  } finally {
+    isGenerating.value = false;
+  }
+};
+
+const publishHomework = async () => {
+  isPublishing.value = true;
+  message.value = '';
+  try {
+    const tasks = [
+      {
+        id: '1',
+        title: 'Передбач значення',
+        type: 'predict_output',
+        code: `const user = {\n  name: "Діма",\n  age: 15,\n  city: "Київ"\n};\nconsole.log(user.city);`,
+        answer: 'Київ'
+      },
+      {
+        id: '2',
+        title: 'Знайди помилку',
+        type: 'fix_bug',
+        code: `const cat = {\n  name: "Мурка"\n  age: 4\n};`,
+        answer: 'Пропущена кома'
+      }
+    ];
+
+    if (generatedTask.value) {
+      tasks.push({
+        id: '3',
+        title: 'Індивідуальне: Петро',
+        type: 'individual_practice',
+        code: generatedTask.value.starterCode,
+        answer: generatedTask.value.taskDescription
+      });
+    }
+
+    await api.post('/homework', {
+      title: "Домашнє завдання: Об'єкти",
+      courseId: "c_python",
+      deadline: "2025-05-30T18:00:00.000Z",
+      tasksJson: JSON.stringify(tasks)
+    });
+
+    message.value = 'Домашнє завдання опубліковано успішно! 📤';
+    setTimeout(() => message.value = '', 4000);
+  } catch (error) {
+    console.error('Failed to publish homework', error);
+  } finally {
+    isPublishing.value = false;
+  }
+};
 </script>
 
 <template>
@@ -16,6 +87,11 @@ const router = useRouter();
     
     <h1 class="mb-sm">📝 Генерація домашнього завдання</h1>
     <p class="text-secondary mb-xl">Урок: Python — Група А — 28 травня 2025</p>
+
+    <!-- Success Message Alert -->
+    <div v-if="message" class="banner banner-success mb-lg animate-slideDown" style="background: var(--success-dim); border: 1px solid var(--success); color: var(--success); padding: 0.75rem 1rem; border-radius: var(--radius-sm); font-size: 0.9rem; margin-bottom: 1.5rem;">
+      <span>{{ message }}</span>
+    </div>
 
     <div class="hw-layout">
 
@@ -205,11 +281,21 @@ const cat = {
                 </div>
               </div>
               <div class="flex gap-sm">
-                <BaseButton variant="primary" size="sm">🤖 Згенерувати</BaseButton>
+                <BaseButton variant="primary" size="sm" :isLoading="isGenerating" @click="generateIndividualTask">
+                  🤖 Згенерувати
+                </BaseButton>
                 <BaseButton variant="ghost" size="sm">Пропустити</BaseButton>
               </div>
             </div>
             <p class="text-xs text-muted">5 спроб на кроці "Створення об'єкта" • помилка: пропущена кома • Skill Gate: 2/4</p>
+            
+            <div v-if="generatedTask" class="mt-md pt-md border-t border-border">
+              <h4 class="text-sm font-bold mb-xs">Згенероване завдання:</h4>
+              <p class="text-sm text-secondary">{{ generatedTask.taskDescription }}</p>
+              <div class="code-block p-sm bg-primary rounded-sm mt-sm font-mono text-xs text-bright">
+{{ generatedTask.starterCode }}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -225,7 +311,7 @@ const cat = {
     </div>
     <div class="flex gap-sm">
       <BaseButton variant="ghost">Зберегти чернетку</BaseButton>
-      <BaseButton variant="primary">📤 Опублікувати</BaseButton>
+      <BaseButton variant="primary" :isLoading="isPublishing" @click="publishHomework">📤 Опублікувати</BaseButton>
     </div>
   </div>
 </template>

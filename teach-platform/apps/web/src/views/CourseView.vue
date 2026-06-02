@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import { useCourseStore } from '@/stores/course';
 import BaseCard from '@/components/ui/BaseCard.vue';
 import BaseButton from '@/components/ui/BaseButton.vue';
@@ -10,9 +10,11 @@ import { Lock, PlayCircle, CheckCircle, Clock } from '@lucide/vue';
 
 const courseStore = useCourseStore();
 const router = useRouter();
+const route = useRoute();
 
 onMounted(async () => {
-  await courseStore.fetchCourse('c_python');
+  const courseId = route.params.courseId as string || 'c_python';
+  await courseStore.fetchCourse(courseId);
 });
 
 const selectedUnlockPartId = ref<string | null>(null);
@@ -23,7 +25,7 @@ const handlePartClick = (partId: string) => {
   if (status === 'locked') {
     selectedUnlockPartId.value = partId;
   } else if (status === 'completed' || status === 'in_progress' || status === 'not_started') {
-    router.push('/student/learn/objects-create'); // Generic route for prototype
+    router.push(`/student/learn/${partId}`);
   }
 };
 

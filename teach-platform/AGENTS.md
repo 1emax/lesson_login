@@ -126,6 +126,12 @@ Each Step has a type:
 7. **PWA-capable.** Service worker for offline reading (Tier 1: cached content). Practice and progress sync when online.
 8. **Prompt versioning from day one.** Every AI call must log prompt_version_id, model, input, output. This enables A/B comparison of prompt versions and models.
 9. **Homework as data source.** Homework completion feeds back into student state, concept mastery, and next-lesson diagnostics.
+10. **STRICT PRODUCTION INTEGRITY & AI COMPLIANCE:**
+    *   **No Prototype Shortcuts**: The project is **NOT** a prototype. It is a live, working, production-grade application moving to deployment.
+    *   **Never Decide Acceptability**: The AI agent has **NO** authority to decide on its own what is "acceptable" or "satisfactory". The user is the sole arbiter of acceptability.
+    *   **No Code Placeholders or Hardcoding**: All code must be fully implemented, dynamically bound, properly localized, strictly typed, and completely functional. Mock bypasses or fake hardcoded UI simulations are strictly forbidden.
+    *   **Absolute Honesty**: Never claim an element is fully working, dynamic, or complete unless it is completely implemented, connected to the backend/store, and verified to function on the active screen. No false claims or hallucinated successes.
+    *   **Adherence to Guidelines**: Rules defined in this document (e.g., bilingual i18n, design systems, tech stack) are absolute. If a conflict or ambiguity arises, stop immediately and ask the user for clarification instead of making arbitrary assumptions.
 
 ---
 

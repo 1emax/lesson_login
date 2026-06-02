@@ -8,6 +8,8 @@ import { StudentsModule } from "./students/students.module";
 
 import { PrismaModule } from "./prisma/prisma.module";
 import { AuthModule } from './auth/auth.module';
+import { SandboxModule } from './sandbox/sandbox.module';
+import { HomeworkModule } from './homework/homework.module';
 
 @Module({
   imports: [
@@ -17,7 +19,10 @@ import { AuthModule } from './auth/auth.module';
     ProgressModule, 
     LessonsModule, 
     HelpModule, 
-    PromptsModule, AuthModule
+    PromptsModule, 
+    AuthModule, 
+    SandboxModule,
+    HomeworkModule
   ]
 })
 export class AppModule {}

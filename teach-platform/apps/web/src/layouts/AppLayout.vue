@@ -1,25 +1,68 @@
 <script setup lang="ts">
 import { useTheme } from '../composables/useTheme';
 import { useAuthStore } from '@/stores/auth';
-import { Sun, Moon, LogOut, Settings, User } from '@lucide/vue';
-import { ref } from 'vue';
+import { useTeacherStore } from '@/stores/teacher';
+import { useAppStore } from '@/stores/app';
+import { useI18n } from '@/composables/useI18n';
+import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 
 const { isLightMode, toggleTheme } = useTheme();
 const authStore = useAuthStore();
+const teacherStore = useTeacherStore();
+const appStore = useAppStore();
+const { t } = useI18n();
 const router = useRouter();
 
 const isProfileOpen = ref(false);
-const currentLang = ref('UA');
+const isNotificationsOpen = ref(false);
 
-const toggleProfile = () => {
+const toggleProfile = (e: Event) => {
+  e.stopPropagation();
   isProfileOpen.value = !isProfileOpen.value;
+  isNotificationsOpen.value = false;
+};
+
+const toggleNotifications = async (e: Event) => {
+  e.stopPropagation();
+  isNotificationsOpen.value = !isNotificationsOpen.value;
+  isProfileOpen.value = false;
+  if (isNotificationsOpen.value && authStore.user?.role === 'TEACHER') {
+    await teacherStore.fetchNotifications();
+  }
+};
+
+const unreadNotificationsCount = computed(() => {
+  const role = authStore.user?.role?.toUpperCase();
+  if (role !== 'TEACHER') return 0;
+  return teacherStore.notifications.filter(n => n.unread).length;
+});
+
+const handleNotifClick = (item: any) => {
+  isNotificationsOpen.value = false;
+  if (item.id.startsWith('unlock_')) {
+    router.push('/teacher');
+  } else if (item.id.startsWith('help_') || item.id.startsWith('stuck_') || item.id.startsWith('comp_')) {
+    router.push('/teacher/lesson/group-python-a');
+  }
 };
 
 const logout = () => {
   authStore.logout();
   router.push('/login');
 };
+
+onMounted(async () => {
+  const role = authStore.user?.role?.toUpperCase();
+  if (role === 'TEACHER') {
+    await teacherStore.fetchNotifications();
+  }
+  // Global click event to close dropdowns when clicking outside
+  document.addEventListener('click', () => {
+    isProfileOpen.value = false;
+    isNotificationsOpen.value = false;
+  });
+});
 </script>
 
 <template>
@@ -28,57 +71,79 @@ const logout = () => {
     <header class="topbar">
       <div class="topbar-content">
         <!-- Logo -->
-        <router-link :to="authStore.user?.role === 'teacher' ? '/teacher' : '/student'" class="logo">
-          <span>🎯 SkillForge</span>
+        <router-link :to="authStore.user?.role === 'TEACHER' ? '/teacher' : '/student'" class="logo">
+          🎯 SkillForge
         </router-link>
 
         <!-- Navigation -->
         <nav class="topbar-nav hidden-mobile">
-          <template v-if="authStore.user?.role === 'student'">
-            <router-link to="/student" class="nav-link" active-class="active">Моє навчання</router-link>
+          <template v-if="authStore.user?.role === 'STUDENT'">
+            <router-link to="/student" class="nav-link" active-class="active">{{ t('nav.student') }}</router-link>
           </template>
-          <template v-if="authStore.user?.role === 'teacher'">
-            <router-link to="/teacher" class="nav-link" active-class="active">Вчительська</router-link>
-            <router-link to="/teacher/lesson/group-python-a" class="nav-link" active-class="active">Поточний урок</router-link>
+          <template v-if="authStore.user?.role === 'TEACHER'">
+            <router-link to="/teacher" class="nav-link" active-class="active">{{ t('nav.teacher') }}</router-link>
+            <router-link to="/teacher/users" class="nav-link" active-class="active">{{ t('nav.student') }}</router-link>
+            <router-link to="/teacher/lesson/group-python-a" class="nav-link" active-class="active">{{ t('nav.lesson') }}</router-link>
+            <router-link to="/teacher/homework" class="nav-link" active-class="active">{{ t('nav.homework') }}</router-link>
+            <router-link to="/teacher/analytics/ai" class="nav-link" active-class="active">{{ t('nav.analytics') }}</router-link>
           </template>
         </nav>
 
         <!-- Right side actions -->
         <div class="topbar-right">
           <!-- Theme Toggle -->
-          <button class="btn-icon btn-ghost" @click="toggleTheme" title="Змінити тему">
-            <Sun v-if="!isLightMode" :size="20" />
-            <Moon v-else :size="20" />
+          <button class="theme-toggle" @click="toggleTheme" aria-label="Змінити тему">
+            <span class="theme-icon">{{ isLightMode ? '☀️' : '🌙' }}</span>
           </button>
 
           <!-- Language Toggle -->
-          <button class="btn-ghost btn-sm" @click="currentLang = currentLang === 'UA' ? 'RU' : 'UA'">
-            🇺🇦 {{ currentLang }}
-          </button>
+          <div class="lang-toggle">
+            <button :class="{ active: appStore.locale === 'uk' }" @click="appStore.setLocale('uk')">UA</button>
+            <button :class="{ active: appStore.locale === 'ru' }" @click="appStore.setLocale('ru')">RU</button>
+          </div>
 
-          <!-- Profile Dropdown -->
-          <div class="profile-menu-container">
-            <button class="avatar avatar-md" @click="toggleProfile">
-              {{ authStore.user?.avatarInitials || '👤' }}
+          <!-- Notification Bell -->
+          <div v-if="authStore.user?.role === 'TEACHER'" style="position:relative;" id="notifWrapper" @click.stop>
+            <button class="notification-btn" @click="toggleNotifications">
+              🔔
+              <span v-if="unreadNotificationsCount > 0" class="notif-count">{{ unreadNotificationsCount }}</span>
             </button>
 
             <!-- Dropdown content -->
-            <div v-if="isProfileOpen" class="profile-dropdown card" @click.stop>
-              <div class="dropdown-header">
-                <div class="font-bold">{{ authStore.user?.name || 'Гість' }}</div>
-                <div class="text-xs text-muted">{{ authStore.user?.role === 'teacher' ? 'Викладач' : 'Студент' }}</div>
+            <div class="notif-dropdown" :class="{ open: isNotificationsOpen }">
+              <div 
+                v-for="item in teacherStore.notifications" 
+                :key="item.id" 
+                class="notif-item"
+                :class="{ 'notif-unread': item.unread }"
+                @click="handleNotifClick(item)"
+              >
+                <span class="notif-icon">{{ item.icon }}</span>
+                <div>
+                  <div class="notif-text" v-html="item.text"></div>
+                  <div class="notif-time">{{ new Date(item.time).toLocaleTimeString('uk-UA', {hour: '2-digit', minute:'2-digit'}) }}</div>
+                </div>
               </div>
-              <div class="dropdown-divider"></div>
-              <button class="dropdown-item">
-                <User :size="16" /> Профіль
-              </button>
-              <button class="dropdown-item">
-                <Settings :size="16" /> Налаштування
-              </button>
-              <div class="dropdown-divider"></div>
-              <button class="dropdown-item text-error" @click="logout">
-                <LogOut :size="16" /> Вийти
-              </button>
+              <div v-if="teacherStore.notifications.length === 0" class="notif-item text-center">
+                <div class="notif-text">{{ t('teacher.notif.empty') }}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Profile Dropdown -->
+          <div class="dropdown" id="profileDropdown" @click.stop>
+            <button class="dropdown-trigger" @click="toggleProfile">
+              <div class="avatar avatar-sm" style="background: linear-gradient(135deg, #ec4899, #a855f7);">
+                {{ authStore.user?.avatarInitials || 'ІВ' }}
+              </div>
+              <span>{{ authStore.user?.name || 'Інна' }}</span>
+              <span style="font-size:0.7rem">▾</span>
+            </button>
+            <div class="dropdown-menu" :class="{ open: isProfileOpen }">
+              <button class="dropdown-item">👤 {{ t('common.settings') }}</button>
+              <button class="dropdown-item">⚙️ {{ t('common.settings') }}</button>
+              <div class="dropdown-separator"></div>
+              <button class="dropdown-item text-error" @click="logout">🚪 {{ t('common.logout') }}</button>
             </div>
           </div>
         </div>
@@ -93,72 +158,63 @@ const logout = () => {
 </template>
 
 <style scoped>
-.profile-menu-container {
-  position: relative;
-}
-
-.avatar {
-  cursor: pointer;
-  border: 2px solid transparent;
-  transition: all var(--transition);
-}
-
-.avatar:hover {
-  border-color: var(--accent);
-}
-
-.profile-dropdown {
+/* Scoped adjustments to guarantee absolute layout alignment with pages design */
+.notif-dropdown {
   position: absolute;
   top: calc(100% + 0.5rem);
   right: 0;
-  width: 200px;
-  padding: 0.5rem 0;
+  width: 320px;
+  background: var(--bg-card-solid);
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: all var(--transition);
+  z-index: 200;
+  padding: 0.5rem;
+  max-height: 400px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  z-index: 1000;
-  animation: slideDown 0.2s ease;
 }
-
-.dropdown-header {
-  padding: 0.5rem 1rem;
+.notif-dropdown.open { 
+  opacity: 1; 
+  visibility: visible; 
+  transform: translateY(0); 
 }
-
-.dropdown-divider {
-  height: 1px;
-  background: var(--border);
-  margin: 0.5rem 0;
-}
-
-.dropdown-item {
+.notif-item {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  background: transparent;
-  border: none;
-  color: var(--text);
-  font-family: inherit;
-  font-size: 0.9rem;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-sm);
+  transition: background var(--transition);
   cursor: pointer;
   text-align: left;
-  transition: background var(--transition);
 }
-
-.dropdown-item:hover {
-  background: rgba(148, 163, 184, 0.08);
+.notif-item:hover { 
+  background: rgba(148,163,184,0.06); 
 }
-
-.text-error {
-  color: var(--error);
+.notif-icon { 
+  font-size: 1.1rem; 
+  flex-shrink: 0; 
 }
-
-.text-error:hover {
-  background: var(--error-dim);
+.notif-text { 
+  font-size: 0.8rem; 
+  color: var(--text-secondary); 
+  line-height: 1.4;
 }
-
-@keyframes slideDown {
-  from { opacity: 0; transform: translateY(-10px); }
-  to { opacity: 1; transform: translateY(0); }
+.notif-text :deep(strong) { 
+  color: var(--text-bright); 
+}
+.notif-time { 
+  font-size: 0.7rem; 
+  color: var(--text-dim); 
+  margin-top: 0.2rem; 
+}
+.notif-unread { 
+  background: var(--accent-dim); 
 }
 
 @media (max-width: 768px) {

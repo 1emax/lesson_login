@@ -1,9 +1,22 @@
 import { Injectable } from "@nestjs/common";
 import { AiService } from "./ai.service";
+import { PrismaService } from "../prisma/prisma.service";
 
 @Injectable()
 export class PromptsService {
-  constructor(private readonly aiService: AiService) {}
+  constructor(
+    private readonly aiService: AiService,
+    private readonly prisma: PrismaService
+  ) {}
+
+  async getAnalytics() {
+    return this.prisma.promptVersion.findMany({
+      include: {
+        template: true,
+        logs: true
+      }
+    });
+  }
 
   async generateHomework(weakConcepts: string[], currentTopic: string) {
     const prompt = `

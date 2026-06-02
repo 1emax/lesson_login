@@ -28,7 +28,7 @@ describe('Auth Store', () => {
     const mockUser = { id: '1', name: 'Test User', email: 'test@example.com', role: 'student', avatarInitials: 'TU' };
     vi.mocked(api.post).mockResolvedValueOnce({ data: mockUser });
 
-    await store.login('student');
+    await store.login({ role: 'student' });
 
     expect(api.post).toHaveBeenCalledWith('/auth/login', { role: 'student' });
     expect(store.user).toEqual(mockUser);

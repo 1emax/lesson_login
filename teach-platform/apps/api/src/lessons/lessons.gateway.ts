@@ -96,4 +96,47 @@ export class LessonsGateway implements OnGatewayConnection, OnGatewayDisconnect 
     client.join(room);
     console.log(`Student ${client.id} joined their watch room: ${room}`);
   }
+
+  // Student emits cursor position coordinates
+  @SubscribeMessage('student:cursorMove')
+  handleStudentCursorMove(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: {
+      studentId: string;
+      x: number;
+      y: number;
+      name: string;
+    }
+  ) {
+    this.server.to(`watch:${payload.studentId}`).emit('student:cursorMoved', {
+      x: payload.x,
+      y: payload.y,
+      name: payload.name,
+    });
+  }
+
+  // Student emits active workspace state updates
+  @SubscribeMessage('student:workspaceUpdate')
+  handleStudentWorkspaceUpdate(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: {
+      studentId: string;
+      code: string;
+      consoleOutput: string;
+      currentStepIndex: number;
+      attempts: number;
+    }
+  ) {
+    this.server.to(`watch:${payload.studentId}`).emit('student:workspaceUpdated', payload);
+  }
+
+  // Teacher resolves student help request
+  @SubscribeMessage('teacher:resolveHelp')
+  handleResolveHelp(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { studentId: string }
+  ) {
+    this.server.to(`watch:${payload.studentId}`).emit('help:resolved', payload);
+  }
 }
+

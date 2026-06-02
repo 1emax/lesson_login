@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { socket } from '../socket';
+import { api } from '../api';
 
 export type StudentStatus = 'active' | 'idle' | 'stuck' | 'help_requested';
 
@@ -49,30 +50,53 @@ export const useLessonStore = defineStore('lesson', () => {
   };
 
   // Call this from Student's side when they do something
-  const emitStudentStatus = (student: any, status: StudentStatus, helpMessage?: string) => {
+  const emitStudentStatus = (
+    student: any,
+    status: StudentStatus,
+    helpMessage?: string,
+    partId?: string,
+    stepIndex?: number,
+    attempts?: number
+  ) => {
     socket.connect();
     socket.emit('student:updateStatus', {
       groupId: 'python-101',
       studentId: student.id,
       name: student.name,
       status: status,
-      partId: 'p_2_1', // Currently hardcoded in UI prototype
-      stepIndex: 2, // Hardcoded
+      partId: partId || 'p_python_objects',
+      stepIndex: stepIndex !== undefined ? stepIndex : 1,
       helpMessage: helpMessage,
-      attempts: 1
+      attempts: attempts || 1
     });
   };
 
-  const studentRequestHelp = (studentId: string, message: string, studentName: string = "Студент") => {
-    emitStudentStatus({ id: studentId, name: studentName }, 'help_requested', message);
+  const studentRequestHelp = (
+    studentId: string,
+    message: string,
+    studentName: string = "Студент",
+    partId?: string,
+    stepIndex?: number,
+    attempts?: number
+  ) => {
+    emitStudentStatus({ id: studentId, name: studentName }, 'help_requested', message, partId, stepIndex, attempts);
   };
 
-  const teacherResolveHelp = (studentId: string) => {
-    const student = activeStudents.value.find(s => s.id === studentId);
-    if (student) {
-      student.status = 'active';
-      student.helpMessage = undefined;
-      // Should emit something back to student, but keeping local state for teacher for now
+  const teacherResolveHelp = async (studentId: string, requestId?: string, response?: string) => {
+    try {
+      if (requestId) {
+        await api.post(`/help/${requestId}/answer`, { response: response || 'Вирішено вчителем' });
+      }
+      
+      const student = activeStudents.value.find(s => s.id === studentId);
+      if (student) {
+        student.status = 'active';
+        student.helpMessage = undefined;
+      }
+      
+      socket.emit('teacher:resolveHelp', { studentId });
+    } catch (e) {
+      console.error('Failed to resolve help request', e);
     }
   };
 

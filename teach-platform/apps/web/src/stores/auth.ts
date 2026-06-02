@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { api } from '../api';
 
-export type Role = 'student' | 'teacher';
+export type Role = 'student' | 'teacher' | 'STUDENT' | 'TEACHER';
 
 export interface User {
   id: string;
@@ -17,13 +17,51 @@ export const useAuthStore = defineStore('auth', () => {
   const isAuthenticated = computed(() => !!user.value);
   const isLoading = ref(false);
 
-  const login = async (role: Role) => {
+  // Try to restore user from a token check on app start
+  const restoreSession = async () => {
+    const token = localStorage.getItem('skillforge-token');
+    if (!token) return false;
+    
+    try {
+      const response = await api.get('/auth/me');
+      user.value = response.data;
+      return true;
+    } catch (e) {
+      console.error('Session restore failed', e);
+      localStorage.removeItem('skillforge-token');
+      return false;
+    }
+  };
+
+  const login = async (payload: { email?: string; password?: string; role?: Role }) => {
     isLoading.value = true;
     try {
-      const response = await api.post('/auth/login', { role });
-      user.value = response.data;
+      const response = await api.post('/auth/login', payload);
+      const { access_token, user: userData } = response.data;
+      
+      localStorage.setItem('skillforge-token', access_token);
+      user.value = userData;
+      return user.value;
     } catch (e) {
       console.error('Login failed', e);
+      throw e;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
+  const register = async (payload: { name: string; email: string; password?: string }) => {
+    isLoading.value = true;
+    try {
+      const response = await api.post('/auth/register', payload);
+      const { access_token, user: userData } = response.data;
+      
+      localStorage.setItem('skillforge-token', access_token);
+      user.value = userData;
+      return user.value;
+    } catch (e) {
+      console.error('Register failed', e);
+      throw e;
     } finally {
       isLoading.value = false;
     }
@@ -31,7 +69,9 @@ export const useAuthStore = defineStore('auth', () => {
 
   const logout = () => {
     user.value = null;
+    localStorage.removeItem('skillforge-token');
   };
 
-  return { user, isAuthenticated, isLoading, login, logout };
+  return { user, isAuthenticated, isLoading, login, register, logout, restoreSession };
 });
+

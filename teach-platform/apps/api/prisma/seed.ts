@@ -1,6 +1,8 @@
-import { PrismaClient } from '@prisma/client';
+import 'dotenv/config';
+import { PrismaClient, Role, ProgressStatus, UserStatus, StepType } from '@prisma/client';
 import { Pool } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
+import * as bcrypt from 'bcrypt';
 
 const connectionString = process.env.DATABASE_URL;
 const pool = new Pool({ connectionString });
@@ -8,171 +10,452 @@ const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
-  console.log('Seeding database...');
+  console.log('Seeding database with high-fidelity mockup data...');
 
-  // Ensure course exists
-  const course = await prisma.course.upsert({
-    where: { id: 'c_python' },
-    update: {},
-    create: {
-      id: 'c_python',
-      title: 'Python Основи',
-      icon: '🐍',
-      description: 'Базовий курс з Python',
-    },
-  });
+  // Clear transaction/transient tables to avoid duplicates when re-seeding
+  await prisma.unlockRequest.deleteMany();
+  await prisma.helpRequest.deleteMany();
+  await prisma.submission.deleteMany();
+  await prisma.lessonPresence.deleteMany();
+  await prisma.lessonSession.deleteMany();
 
-  // Theme 1
-  const theme1 = await prisma.theme.upsert({
-    where: { id: 't_1' },
-    update: {},
-    create: {
-      id: 't_1',
-      title: 'Вступ',
-      order: 1,
-      courseId: course.id,
-    },
-  });
-
-  await prisma.coursePart.upsert({
-    where: { id: 'p_1_1' },
-    update: {},
-    create: {
-      id: 'p_1_1',
-      title: 'Встановлення Python',
-      order: 1,
-      stepsCount: 5,
-      themeId: theme1.id,
-    },
-  });
-
-  await prisma.coursePart.upsert({
-    where: { id: 'p_1_2' },
-    update: {},
-    create: {
-      id: 'p_1_2',
-      title: 'Перша програма',
-      order: 2,
-      stepsCount: 7,
-      themeId: theme1.id,
-    },
-  });
-
-  // Theme 2
-  const theme2 = await prisma.theme.upsert({
-    where: { id: 't_2' },
-    update: {},
-    create: {
-      id: 't_2',
-      title: 'Змінні та типи',
-      order: 2,
-      courseId: course.id,
-    },
-  });
-
-  await prisma.coursePart.upsert({
-    where: { id: 'p_2_1' },
-    update: {},
-    create: {
-      id: 'p_2_1',
-      title: 'Створення змінних',
-      order: 1,
-      stepsCount: 4,
-      themeId: theme2.id,
-    },
-  });
-
-  await prisma.coursePart.upsert({
-    where: { id: 'p_2_2' },
-    update: {},
-    create: {
-      id: 'p_2_2',
-      title: 'Зміна властивостей',
-      order: 2,
-      stepsCount: 6,
-      themeId: theme2.id,
-    },
-  });
-
-  // Users
+  // 1. Teacher from .env or defaults
+  const teacherEmail = process.env.TEACHER_EMAIL || 'lemaxe@gmail.com';
+  const teacherPassHash = process.env.TEACHER_PASSWORD_HASH || await bcrypt.hash('LEmax56', 10);
+  
   const teacher = await prisma.user.upsert({
-    where: { email: 'teacher@skillforge.com' },
-    update: {},
+    where: { email: teacherEmail },
+    update: { passwordHash: teacherPassHash },
     create: {
       id: 'teacher-1',
-      email: 'teacher@skillforge.com',
+      email: teacherEmail,
       name: 'Інна',
-      role: 'TEACHER',
+      role: Role.TEACHER,
       avatarInitials: 'ІВ',
+      passwordHash: teacherPassHash,
+      approved: true,
+      status: UserStatus.ACTIVE,
     },
   });
 
-  const masha = await prisma.user.upsert({
-    where: { email: 'masha@skillforge.com' },
+  console.log(`Teacher seeded: ${teacher.name} (${teacher.email})`);
+
+  // 2. Active Students
+  const defaultPassHash = await bcrypt.hash('password123', 10);
+  const studentsData = [
+    { id: 'student-masha', email: 'masha@skillforge.com', name: 'Маша К.', initials: 'МК' },
+    { id: 'student-petro', email: 'petro@skillforge.com', name: 'Петро', initials: 'ПК' },
+    { id: 'student-olya', email: 'olya@skillforge.com', name: 'Оля', initials: 'ОС' },
+    { id: 'student-dima', email: 'dima@skillforge.com', name: 'Діма', initials: 'ДМ' },
+    { id: 'student-oleg', email: 'oleg@skillforge.com', name: 'Олег', initials: 'ОВ' },
+    { id: 'student-sashko', email: 'sashko@skillforge.com', name: 'Сашко', initials: 'СЛ' },
+    { id: 'student-anya', email: 'anya@skillforge.com', name: 'Аня', initials: 'АБ' },
+    { id: 'student-nastya', email: 'nastya@skillforge.com', name: 'Настя', initials: 'НВ' },
+  ];
+
+  const students = await Promise.all(studentsData.map(s => 
+    prisma.user.upsert({
+      where: { email: s.email },
+      update: { passwordHash: defaultPassHash, approved: true, status: UserStatus.ACTIVE },
+      create: {
+        id: s.id,
+        email: s.email,
+        name: s.name,
+        role: Role.STUDENT,
+        avatarInitials: s.initials,
+        passwordHash: defaultPassHash,
+        approved: true,
+        status: UserStatus.ACTIVE,
+      },
+    })
+  ));
+
+  // 3. Pending/Unapproved Students (For Banner)
+  const pendingStudentsData = [
+    { id: 'student-waiting1', email: 'ivan@gmail.com', name: 'Іван Б.', initials: 'ІБ' },
+    { id: 'student-waiting2', email: 'marina@gmail.com', name: 'Марина К.', initials: 'МК' },
+  ];
+
+  await Promise.all(pendingStudentsData.map(s =>
+    prisma.user.upsert({
+      where: { email: s.email },
+      update: { approved: false, status: UserStatus.PENDING },
+      create: {
+        id: s.id,
+        email: s.email,
+        name: s.name,
+        role: Role.STUDENT,
+        avatarInitials: s.initials,
+        passwordHash: defaultPassHash,
+        approved: false,
+        status: UserStatus.PENDING,
+      }
+    })
+  ));
+
+  console.log('Students seeded.');
+
+  // 4. High-Fidelity Groups
+  const groupA = await prisma.group.upsert({
+    where: { id: 'g_python_a' },
     update: {},
-    create: {
-      id: 'student-masha',
-      email: 'masha@skillforge.com',
-      name: 'Маша К.',
-      role: 'STUDENT',
-      avatarInitials: 'МК',
-    },
+    create: { id: 'g_python_a', name: '🐍 Python — Група А' }
+  });
+  
+  const groupB = await prisma.group.upsert({
+    where: { id: 'g_web_b' },
+    update: {},
+    create: { id: 'g_web_b', name: '🌐 Web Front-end — Група Б' }
   });
 
-  const petro = await prisma.user.upsert({
-    where: { email: 'petro@skillforge.com' },
+  const groupPetro = await prisma.group.upsert({
+    where: { id: 'g_python_petro' },
     update: {},
-    create: {
-      id: 'student-petro',
-      email: 'petro@skillforge.com',
-      name: 'Петро',
-      role: 'STUDENT',
-      avatarInitials: 'ПК',
-    },
+    create: { id: 'g_python_petro', name: '🐍 Python — Індивідуальний (Петро)' }
   });
 
-  // Homework
-  const hw = await prisma.homework.upsert({
-    where: { id: 'hw-1' },
+  // Assign members to Group A (8 students)
+  for (const s of students) {
+    await prisma.groupMember.upsert({
+      where: { groupId_userId: { groupId: groupA.id, userId: s.id } },
+      update: {},
+      create: { groupId: groupA.id, userId: s.id }
+    });
+  }
+
+  // Assign members to Group B (6 students)
+  const groupBMembers = ['student-olya', 'student-dima', 'student-oleg', 'student-sashko', 'student-anya', 'student-nastya'];
+  for (const sId of groupBMembers) {
+    await prisma.groupMember.upsert({
+      where: { groupId_userId: { groupId: groupB.id, userId: sId } },
+      update: {},
+      create: { groupId: groupB.id, userId: sId }
+    });
+  }
+
+  // Assign Petro to Individual Group
+  await prisma.groupMember.upsert({
+    where: { groupId_userId: { groupId: groupPetro.id, userId: 'student-petro' } },
     update: {},
-    create: {
-      id: 'hw-1',
-      title: 'Групове ДЗ: Змінні та типи',
-      courseId: course.id,
-      tasksJson: JSON.stringify([{ id: 1, type: 'predict', code: 'console.log(user.city)' }]),
-    },
+    create: { groupId: groupPetro.id, userId: 'student-petro' }
   });
 
-  // Progress for Masha
-  await prisma.partProgress.upsert({
-    where: { userId_partId: { userId: masha.id, partId: 'p_1_1' } },
+  console.log('Groups set up.');
+
+  // 5. Courses & Themes
+  const coursePython = await prisma.course.upsert({
+    where: { id: 'c_python' },
     update: {},
-    create: {
-      userId: masha.id,
-      partId: 'p_1_1',
-      status: 'COMPLETED',
+    create: { id: 'c_python', title: 'Python', icon: '🐍', description: 'Курс програмування Python' }
+  });
+
+  const courseWeb = await prisma.course.upsert({
+    where: { id: 'c_web' },
+    update: {},
+    create: { id: 'c_web', title: 'Web Front-end', icon: '🌐', description: 'Курс Web розробки' }
+  });
+
+  const themes = [
+    { id: 't_python_1', title: 'Змінні', order: 1 },
+    { id: 't_python_2', title: 'Функції', order: 2 },
+    { id: 't_python_3', title: "Об'єкти", order: 3 },
+    { id: 't_python_4', title: 'DOM', order: 4 },
+    { id: 't_python_5', title: 'Цикли', order: 5 },
+  ];
+
+  for (const t of themes) {
+    await prisma.theme.upsert({
+      where: { id: t.id },
+      update: {},
+      create: { id: t.id, title: t.title, order: t.order, courseId: coursePython.id }
+    });
+  }
+
+  // Parts (1 per theme to align directly to heatmap rows)
+  const parts = [
+    { id: 'p_python_variables', title: 'Створення змінних', themeId: 't_python_1', order: 1 },
+    { id: 'p_python_functions', title: 'Оголошення функцій', themeId: 't_python_2', order: 2 },
+    { id: 'p_python_objects', title: "Створення об'єктів", themeId: 't_python_3', order: 3 },
+    { id: 'p_python_dom', title: 'Взаємодія з DOM', themeId: 't_python_4', order: 4 },
+    { id: 'p_python_loops', title: 'Цикли while та for', themeId: 't_python_5', order: 5 },
+  ];
+
+  for (const p of parts) {
+    await prisma.coursePart.upsert({
+      where: { id: p.id },
+      update: {},
+      create: { id: p.id, title: p.title, order: p.order, stepsCount: 5, themeId: p.themeId }
+    });
+  }
+
+  // Seed Steps
+  await prisma.step.upsert({
+    where: { id: 's_var_1' },
+    update: {},
+    create: { id: 's_var_1', partId: 'p_python_variables', order: 1, type: StepType.EXPLANATION, contentJson: '{}', published: true }
+  });
+  await prisma.step.upsert({
+    where: { id: 's_fun_1' },
+    update: {},
+    create: { id: 's_fun_1', partId: 'p_python_functions', order: 1, type: StepType.EXPLANATION, contentJson: '{}', published: true }
+  });
+  await prisma.step.upsert({
+    where: { id: 's_obj_1' },
+    update: {
+      contentJson: JSON.stringify({
+        text: "Об'єкт у програмуванні — це як підписана коробка з окремими комірками для різних значень. Наприклад, об'єкт кіт може містити ім'я, вік та колір.",
+        code: "const cat = {\n  name: \"Барсік\",\n  age: 3,\n  color: \"рудий\"\n};\nconsole.log(cat.name);"
+      })
+    },
+    create: { 
+      id: 's_obj_1', 
+      partId: 'p_python_objects', 
+      order: 1, 
+      type: StepType.EXPLANATION, 
+      contentJson: JSON.stringify({
+        text: "Об'єкт у програмуванні — це як підписана коробка з окремими комірками для різних значень. Наприклад, об'єкт кіт може містити ім'я, вік та колір.",
+        code: "const cat = {\n  name: \"Барсік\",\n  age: 3,\n  color: \"рудий\"\n};\nconsole.log(cat.name);"
+      }), 
+      published: true 
     }
   });
-  await prisma.partProgress.upsert({
-    where: { userId_partId: { userId: masha.id, partId: 'p_1_2' } },
-    update: {},
-    create: {
-      userId: masha.id,
-      partId: 'p_1_2',
-      status: 'COMPLETED',
-    }
-  });
-  await prisma.partProgress.upsert({
-    where: { userId_partId: { userId: masha.id, partId: 'p_2_1' } },
-    update: {},
-    create: {
-      userId: masha.id,
-      partId: 'p_2_1',
-      status: 'IN_PROGRESS',
+
+  await prisma.step.upsert({
+    where: { id: 's_obj_2' },
+    update: {
+      contentJson: JSON.stringify({
+        text: "🔍 Спробуй змінити: нижче наведено приклад об'єкта. Спробуй зчитати інше поле, наприклад колір або вік.",
+        code: "const cat = {\n  name: \"Барсік\",\n  age: 3,\n  color: \"рудий\"\n};\nconsole.log(cat.color);"
+      })
+    },
+    create: { 
+      id: 's_obj_2', 
+      partId: 'p_python_objects', 
+      order: 2, 
+      type: StepType.EXAMPLE, 
+      contentJson: JSON.stringify({
+        text: "🔍 Спробуй змінити: нижче наведено приклад об'єкта. Спробуй зчитати інше поле, наприклад колір або вік.",
+        code: "const cat = {\n  name: \"Барсік\",\n  age: 3,\n  color: \"рудий\"\n};\nconsole.log(cat.color);"
+      }), 
+      published: true 
     }
   });
 
-  console.log('Database seeded with course data, users, and progress!');
+  await prisma.step.upsert({
+    where: { id: 's_obj_3' },
+    update: {
+      contentJson: JSON.stringify({
+        question: "Що виведе console.log(cat.color) для створеного вище об'єкта cat?",
+        options: ["cat", "color", "рудий", "помилка"],
+        answer: "рудий"
+      })
+    },
+    create: { 
+      id: 's_obj_3', 
+      partId: 'p_python_objects', 
+      order: 3, 
+      type: StepType.CHECKPOINT, 
+      contentJson: JSON.stringify({
+        question: "Що виведе console.log(cat.color) для створеного вище об'єкта cat?",
+        options: ["cat", "color", "рудий", "помилка"],
+        answer: "рудий"
+      }), 
+      published: true 
+    }
+  });
+
+  await prisma.step.upsert({
+    where: { id: 's_obj_4' },
+    update: {
+      contentJson: JSON.stringify({
+        text: "Створіть об'єкт dog з полями: name (рядок), age (число), breed (рядок)."
+      }),
+      exerciseJson: JSON.stringify({
+        starterCode: "// Створіть об'єкт dog з полями:\n// name, age, breed (порода)\n\nconst dog = {\n  \n};",
+        assertions: [
+          { type: 'includes', value: 'dog', message: "Об'єкт 'dog' має бути визначений" },
+          { type: 'includes', value: 'name', message: "Об'єкт 'dog' має мати поле 'name'" },
+          { type: 'includes', value: 'age', message: "Об'єкт 'dog' має мати поле 'age'" },
+          { type: 'includes', value: 'breed', message: "Об'єкт 'dog' має мати поле 'breed'" }
+        ]
+      })
+    },
+    create: { 
+      id: 's_obj_4', 
+      partId: 'p_python_objects', 
+      order: 4, 
+      type: StepType.PRACTICE, 
+      contentJson: JSON.stringify({
+        text: "Створіть об'єкт dog з полями: name (рядок), age (число), breed (рядок)."
+      }),
+      exerciseJson: JSON.stringify({
+        starterCode: "// Створіть об'єкт dog з полями:\n// name, age, breed (порода)\n\nconst dog = {\n  \n};",
+        assertions: [
+          { type: 'includes', value: 'dog', message: "Об'єкт 'dog' має бути визначений" },
+          { type: 'includes', value: 'name', message: "Об'єкт 'dog' має мати поле 'name'" },
+          { type: 'includes', value: 'age', message: "Об'єкт 'dog' має мати поле 'age'" },
+          { type: 'includes', value: 'breed', message: "Об'єкт 'dog' має мати поле 'breed'" }
+        ]
+      }),
+      published: true 
+    }
+  });
+
+  await prisma.step.upsert({
+    where: { id: 's_dom_1' },
+    update: {},
+    create: { id: 's_dom_1', partId: 'p_python_dom', order: 1, type: StepType.EXPLANATION, contentJson: '{}', published: true }
+  });
+  await prisma.step.upsert({
+    where: { id: 's_loop_1' },
+    update: {},
+    create: { id: 's_loop_1', partId: 'p_python_loops', order: 1, type: StepType.EXPLANATION, contentJson: '{}', published: true }
+  });
+
+  console.log('Courses, Themes, Parts and Steps seeded.');
+
+  // 6. Seed Heatmap Progresses for the 5 students in Group A to match mockup precisely
+  // Green = COMPLETED, Yellow = IN_PROGRESS, Red = NOT_STARTED
+  const heatmapMockData = [
+    { student: 'student-masha', progress: [ProgressStatus.COMPLETED, ProgressStatus.COMPLETED, ProgressStatus.IN_PROGRESS, ProgressStatus.COMPLETED, ProgressStatus.COMPLETED] },
+    { student: 'student-petro', progress: [ProgressStatus.COMPLETED, ProgressStatus.IN_PROGRESS, ProgressStatus.NOT_STARTED, ProgressStatus.COMPLETED, ProgressStatus.IN_PROGRESS] },
+    { student: 'student-olya', progress: [ProgressStatus.IN_PROGRESS, ProgressStatus.NOT_STARTED, ProgressStatus.NOT_STARTED, ProgressStatus.IN_PROGRESS, ProgressStatus.IN_PROGRESS] },
+    { student: 'student-dima', progress: [ProgressStatus.COMPLETED, ProgressStatus.IN_PROGRESS, ProgressStatus.IN_PROGRESS, ProgressStatus.COMPLETED, ProgressStatus.COMPLETED] },
+    { student: 'student-oleg', progress: [ProgressStatus.COMPLETED, ProgressStatus.IN_PROGRESS, ProgressStatus.NOT_STARTED, ProgressStatus.COMPLETED, ProgressStatus.IN_PROGRESS] },
+  ];
+
+  const partIds = ['p_python_variables', 'p_python_functions', 'p_python_objects', 'p_python_dom', 'p_python_loops'];
+
+  for (const row of heatmapMockData) {
+    for (let i = 0; i < partIds.length; i++) {
+      const pId = partIds[i];
+      const status = row.progress[i];
+      await prisma.partProgress.upsert({
+        where: { userId_partId: { userId: row.student, partId: pId } },
+        update: { status },
+        create: { userId: row.student, partId: pId, status }
+      });
+    }
+  }
+
+  // Seeding progress for other students so they don't look completely uninitialized
+  const remainingStudents = ['student-sashko', 'student-anya', 'student-nastya'];
+  for (const sId of remainingStudents) {
+    for (const pId of partIds) {
+      await prisma.partProgress.upsert({
+        where: { userId_partId: { userId: sId, partId: pId } },
+        update: { status: ProgressStatus.COMPLETED },
+        create: { userId: sId, partId: pId, status: ProgressStatus.COMPLETED }
+      });
+    }
+  }
+
+  console.log('Heatmap progress records mapped.');
+
+  // 7. Active Unlock Requests
+  // Petro requested unlock for loops ("Цикли")
+  const loopPart = await prisma.coursePart.findUnique({ where: { id: 'p_python_loops' } });
+  if (loopPart) {
+    await prisma.unlockRequest.create({
+      data: {
+        id: 'req-unlock-petro',
+        userId: 'student-petro',
+        partId: loopPart.id,
+        status: 'PENDING',
+        createdAt: new Date(Date.now() - 60000), // 1 min ago
+      }
+    });
+  }
+
+  // 8. Active Help Requests
+  // Masha needs help with functions ("Функції")
+  const funcPart = await prisma.coursePart.findUnique({ where: { id: 'p_python_functions' } });
+  if (funcPart) {
+    await prisma.helpRequest.create({
+      data: {
+        id: 'req-help-masha',
+        userId: 'student-masha',
+        partId: funcPart.id,
+        stepId: 's_fun_1',
+        status: 'OPEN',
+        message: 'Не розумію, як працює return у функціях.',
+        createdAt: new Date(Date.now() - 300000), // 5 mins ago
+      }
+    });
+  }
+
+  // 9. Recent Submissions (Activities)
+  // - Oleg is stuck on step 3 (20 min ago)
+  await prisma.submission.create({
+    data: {
+      id: 'sub-stuck-oleg',
+      userId: 'student-oleg',
+      stepId: 's_obj_3',
+      code: 'dog = { name: "Сірко" breed: "лайка" }',
+      result: 'SyntaxError: Unexpected identifier',
+      isCorrect: false,
+      attempts: 5,
+      createdAt: new Date(Date.now() - 1200000), // 20 mins ago
+    }
+  });
+
+  // - Masha completed variables (2 hours ago)
+  await prisma.submission.create({
+    data: {
+      id: 'sub-comp-masha',
+      userId: 'student-masha',
+      stepId: 's_var_1',
+      code: 'name = "Masha"',
+      result: '',
+      isCorrect: true,
+      attempts: 1,
+      createdAt: new Date(Date.now() - 7200000), // 2 hours ago
+    }
+  });
+
+  // - Anya completed Objects Skill Gate (yesterday)
+  await prisma.submission.create({
+    data: {
+      id: 'sub-gate-anya',
+      userId: 'student-anya',
+      stepId: 's_obj_1',
+      code: 'cat = { "name": "Anya" }',
+      result: '',
+      isCorrect: true,
+      attempts: 1,
+      createdAt: new Date(Date.now() - 86400000), // yesterday
+    }
+  });
+
+  // 10. Active Live Lesson Session with Presence representation (Stats online count)
+  const session = await prisma.lessonSession.create({
+    data: {
+      id: 's_live_session_python_a',
+      groupId: 'g_python_a',
+      active: true,
+    }
+  });
+
+  const presenceStates = [
+    { uId: 'student-masha', state: 'active' },
+    { uId: 'student-petro', state: 'help_requested' },
+    { uId: 'student-olya', state: 'active' },
+    { uId: 'student-dima', state: 'active' },
+    { uId: 'student-oleg', state: 'stuck' },
+  ];
+
+  for (const p of presenceStates) {
+    await prisma.lessonPresence.create({
+      data: {
+        sessionId: session.id,
+        userId: p.uId,
+        state: p.state,
+      }
+    });
+  }
+
+  console.log('Active lesson session & presences seeded.');
+  console.log('Database seeded successfully with high fidelity mockup data!');
 }
 
 main()
