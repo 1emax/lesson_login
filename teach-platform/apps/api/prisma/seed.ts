@@ -12,12 +12,26 @@ const prisma = new PrismaClient({ adapter });
 async function main() {
   console.log('Seeding database with high-fidelity mockup data...');
 
-  // Clear transaction/transient tables to avoid duplicates when re-seeding
+  // Reset dev data so the app shows the same clean state as the design pages.
+  await prisma.generationLog.deleteMany();
+  await prisma.promptVersion.deleteMany();
+  await prisma.promptTemplate.deleteMany();
+  await prisma.homeworkSubmission.deleteMany();
+  await prisma.homework.deleteMany();
   await prisma.unlockRequest.deleteMany();
   await prisma.helpRequest.deleteMany();
   await prisma.submission.deleteMany();
   await prisma.lessonPresence.deleteMany();
   await prisma.lessonSession.deleteMany();
+  await prisma.stepProgress.deleteMany();
+  await prisma.partProgress.deleteMany();
+  await prisma.groupMember.deleteMany();
+  await prisma.step.deleteMany();
+  await prisma.coursePart.deleteMany();
+  await prisma.theme.deleteMany();
+  await prisma.group.deleteMany();
+  await prisma.course.deleteMany();
+  await prisma.user.deleteMany({ where: { role: Role.STUDENT } });
 
   // 1. Teacher from .env or defaults
   const teacherEmail = process.env.TEACHER_EMAIL || 'lemaxe@gmail.com';
@@ -25,7 +39,14 @@ async function main() {
   
   const teacher = await prisma.user.upsert({
     where: { email: teacherEmail },
-    update: { passwordHash: teacherPassHash },
+    update: {
+      name: 'Інна',
+      avatarInitials: 'ІВ',
+      role: Role.TEACHER,
+      passwordHash: teacherPassHash,
+      approved: true,
+      status: UserStatus.ACTIVE,
+    },
     create: {
       id: 'teacher-1',
       email: teacherEmail,
@@ -155,6 +176,10 @@ async function main() {
     create: { id: 'c_web', title: 'Web Front-end', icon: '🌐', description: 'Курс Web розробки' }
   });
 
+  await prisma.group.update({ where: { id: groupA.id }, data: { courseId: coursePython.id } });
+  await prisma.group.update({ where: { id: groupB.id }, data: { courseId: courseWeb.id } });
+  await prisma.group.update({ where: { id: groupPetro.id }, data: { courseId: coursePython.id } });
+
   const themes = [
     { id: 't_python_1', title: 'Змінні', order: 1 },
     { id: 't_python_2', title: 'Функції', order: 2 },
@@ -168,6 +193,21 @@ async function main() {
       where: { id: t.id },
       update: {},
       create: { id: t.id, title: t.title, order: t.order, courseId: coursePython.id }
+    });
+  }
+
+  const webThemes = [
+    { id: 't_web_1', title: 'HTML + CSS база', order: 1 },
+    { id: 't_web_2', title: 'JavaScript основи', order: 2 },
+    { id: 't_web_3', title: "Об'єкти в JavaScript", order: 3 },
+    { id: 't_web_4', title: 'DOM та події', order: 4 },
+  ];
+
+  for (const t of webThemes) {
+    await prisma.theme.upsert({
+      where: { id: t.id },
+      update: { title: t.title, order: t.order, courseId: courseWeb.id },
+      create: { id: t.id, title: t.title, order: t.order, courseId: courseWeb.id }
     });
   }
 
@@ -188,11 +228,63 @@ async function main() {
     });
   }
 
+  const webParts = [
+    { id: 'p_web_html_css', title: 'Картка профілю', themeId: 't_web_1', order: 1 },
+    { id: 'p_web_js_variables', title: 'Змінні для сторінки', themeId: 't_web_2', order: 1 },
+    { id: 'p_web_js_objects', title: "Об'єкт користувача", themeId: 't_web_3', order: 1 },
+    { id: 'p_web_dom_events', title: 'Кнопка показу профілю', themeId: 't_web_4', order: 1 },
+  ];
+
+  for (const p of webParts) {
+    await prisma.coursePart.upsert({
+      where: { id: p.id },
+      update: { title: p.title, order: p.order, stepsCount: 4, themeId: p.themeId },
+      create: { id: p.id, title: p.title, order: p.order, stepsCount: 4, themeId: p.themeId }
+    });
+  }
+
   // Seed Steps
   await prisma.step.upsert({
     where: { id: 's_var_1' },
     update: {},
     create: { id: 's_var_1', partId: 'p_python_variables', order: 1, type: StepType.EXPLANATION, contentJson: '{}', published: true }
+  });
+
+  await prisma.step.upsert({
+    where: { id: 's_web_obj_1' },
+    update: {
+      contentJson: JSON.stringify({
+        text: "Сьогодні створимо об'єкт user, який зберігає дані майбутньої сторінки профілю.",
+        code: "const user = {\n  name: \"Маша\",\n  age: 14,\n  city: \"Київ\"\n};\nconsole.log(user.name);"
+      }),
+      exerciseJson: JSON.stringify({
+        starterCode: "const user = {\n  name: \"\",\n  age: 0,\n  city: \"\"\n};\nconsole.log(user.name);",
+        assertions: [
+          { type: 'includes', value: 'name', message: "Додай поле name" },
+          { type: 'includes', value: 'age', message: "Додай поле age" },
+          { type: 'includes', value: 'city', message: "Додай поле city" }
+        ]
+      })
+    },
+    create: {
+      id: 's_web_obj_1',
+      partId: 'p_web_js_objects',
+      order: 1,
+      type: StepType.PRACTICE,
+      contentJson: JSON.stringify({
+        text: "Сьогодні створимо об'єкт user, який зберігає дані майбутньої сторінки профілю.",
+        code: "const user = {\n  name: \"Маша\",\n  age: 14,\n  city: \"Київ\"\n};\nconsole.log(user.name);"
+      }),
+      exerciseJson: JSON.stringify({
+        starterCode: "const user = {\n  name: \"\",\n  age: 0,\n  city: \"\"\n};\nconsole.log(user.name);",
+        assertions: [
+          { type: 'includes', value: 'name', message: "Додай поле name" },
+          { type: 'includes', value: 'age', message: "Додай поле age" },
+          { type: 'includes', value: 'city', message: "Додай поле city" }
+        ]
+      }),
+      published: true
+    }
   });
   await prisma.step.upsert({
     where: { id: 's_fun_1' },
@@ -350,6 +442,22 @@ async function main() {
     }
   }
 
+  for (const sId of groupBMembers) {
+    const statuses = [
+      ProgressStatus.COMPLETED,
+      ProgressStatus.IN_PROGRESS,
+      ProgressStatus.NOT_STARTED,
+      ProgressStatus.LOCKED
+    ];
+    for (let i = 0; i < webParts.length; i++) {
+      await prisma.partProgress.upsert({
+        where: { userId_partId: { userId: sId, partId: webParts[i].id } },
+        update: { status: statuses[i] },
+        create: { userId: sId, partId: webParts[i].id, status: statuses[i] }
+      });
+    }
+  }
+
   console.log('Heatmap progress records mapped.');
 
   // 7. Active Unlock Requests
@@ -453,6 +561,72 @@ async function main() {
       }
     });
   }
+
+  await prisma.homework.upsert({
+    where: { id: 'hw-python-objects-group-a' },
+    update: {
+      title: "Домашнє завдання: Об'єкти",
+      courseId: coursePython.id,
+      deadline: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+      tasksJson: JSON.stringify([
+        {
+          id: 'hw-1',
+          layer: 'A',
+          type: 'predict_output',
+          title: 'Передбач значення',
+          prompt: 'Що виведе console.log(user.city)?',
+          code: 'const user = { name: "Діма", age: 15, city: "Київ" };\\nconsole.log(user.city);',
+          answer: 'Київ'
+        },
+        {
+          id: 'hw-2',
+          layer: 'A',
+          type: 'fix_bug',
+          title: 'Знайди помилку',
+          prompt: 'Знайди пропущений символ в обʼєкті cat.',
+          code: 'const cat = {\\n  name: "Мурка"\\n  age: 4\\n};',
+          answer: 'Кома після "Мурка"'
+        },
+        {
+          id: 'hw-3',
+          layer: 'B',
+          type: 'code_edit',
+          title: 'Додай поле',
+          prompt: 'Додай hobby до обʼєкта student.',
+          answer: 'hobby'
+        },
+        {
+          id: 'hw-4',
+          layer: 'C',
+          type: 'code_write',
+          title: 'Створи обʼєкт самостійно',
+          prompt: 'Створи object phone з полями brand, model, price.',
+          answer: 'phone'
+        },
+        {
+          id: 'hw-5',
+          layer: 'explain',
+          type: 'explain',
+          title: 'Поясни своїми словами',
+          prompt: 'Навіщо коми між полями обʼєкта?',
+          answer: 'Кома розділяє поля.'
+        }
+      ])
+    },
+    create: {
+      id: 'hw-python-objects-group-a',
+      title: "Домашнє завдання: Об'єкти",
+      courseId: coursePython.id,
+      deadline: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+      tasksJson: JSON.stringify([
+        { id: 'hw-1', layer: 'A', type: 'predict_output', title: 'Передбач значення', prompt: 'Що виведе console.log(user.city)?', code: 'const user = { name: "Діма", age: 15, city: "Київ" };\\nconsole.log(user.city);', answer: 'Київ' },
+        { id: 'hw-2', layer: 'A', type: 'fix_bug', title: 'Знайди помилку', prompt: 'Знайди пропущений символ в обʼєкті cat.', code: 'const cat = {\\n  name: "Мурка"\\n  age: 4\\n};', answer: 'Кома після "Мурка"' },
+        { id: 'hw-3', layer: 'B', type: 'code_edit', title: 'Додай поле', prompt: 'Додай hobby до обʼєкта student.', answer: 'hobby' },
+        { id: 'hw-4', layer: 'C', type: 'code_write', title: 'Створи обʼєкт самостійно', prompt: 'Створи object phone з полями brand, model, price.', answer: 'phone' },
+        { id: 'hw-5', layer: 'explain', type: 'explain', title: 'Поясни своїми словами', prompt: 'Навіщо коми між полями обʼєкта?', answer: 'Кома розділяє поля.' }
+      ])
+    }
+  });
 
   console.log('Active lesson session & presences seeded.');
   console.log('Database seeded successfully with high fidelity mockup data!');

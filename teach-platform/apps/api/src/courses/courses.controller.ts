@@ -1,5 +1,6 @@
 import { Controller, Get, Param, Post, Body } from "@nestjs/common";
 import { CoursesService } from "./courses.service";
+import { SandboxLanguage } from "../sandbox/sandbox.service";
 
 @Controller("courses")
 export class CoursesController {
@@ -8,6 +9,11 @@ export class CoursesController {
   @Get()
   listCourses() {
     return this.coursesService.listCourses();
+  }
+
+  @Get("parts/:partId")
+  getPart(@Param("partId") partId: string) {
+    return this.coursesService.getPart(partId);
   }
 
   @Get(":courseId")
@@ -33,16 +39,21 @@ export class CoursesController {
     @Param("partId") partId: string,
     @Param("stepId") stepId: string,
     @Body("userId") userId: string,
-    @Body("code") code: string,
-    @Body("isCorrect") isCorrect: boolean,
-    @Body("result") result: string
+    @Body("code") code?: string,
+    @Body("language") language?: SandboxLanguage,
+    @Body("selectedAnswer") selectedAnswer?: string,
+    @Body("isCorrect") isCorrect?: boolean,
+    @Body("result") result?: string
   ) {
-    return this.coursesService.submitStep(userId, stepId, code, isCorrect, result);
-  }
-
-  @Get("parts/:partId")
-  getPart(@Param("partId") partId: string) {
-    return this.coursesService.getPart(partId);
+    return this.coursesService.submitStep({
+      userId,
+      stepId,
+      code,
+      language,
+      selectedAnswer,
+      clientMarkedCorrect: isCorrect,
+      clientResult: result,
+    });
   }
 
   @Post()
@@ -50,4 +61,3 @@ export class CoursesController {
     return this.coursesService.createCourse(payload);
   }
 }
-

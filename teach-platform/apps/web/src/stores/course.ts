@@ -56,9 +56,9 @@ export const useCourseStore = defineStore('course', () => {
   const requestUnlock = async (partId: string) => {
     if (progress.value[partId] === 'locked' && authStore.user) {
       progress.value[partId] = 'pending_unlock';
-      await api.post(`/courses/progress/${partId}`, {
+      await api.post('/progress/request', {
         userId: authStore.user.id,
-        status: 'PENDING_UNLOCK'
+        partId
       });
     }
   };

@@ -1,5 +1,5 @@
 import { Controller, Post, Body, UseGuards } from '@nestjs/common';
-import { SandboxService } from './sandbox.service';
+import { SandboxLanguage, SandboxService } from './sandbox.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @Controller('sandbox')
@@ -8,7 +8,7 @@ export class SandboxController {
 
   @UseGuards(JwtAuthGuard)
   @Post('run')
-  runCode(@Body('code') code: string) {
-    return this.sandboxService.runPython(code);
+  runCode(@Body('code') code: string, @Body('language') language?: SandboxLanguage) {
+    return this.sandboxService.runCode(code, language);
   }
 }

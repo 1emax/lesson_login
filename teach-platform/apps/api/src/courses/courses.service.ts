@@ -1,9 +1,29 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { SandboxLanguage, SandboxService } from "../sandbox/sandbox.service";
+
+interface SubmitStepInput {
+  userId: string;
+  stepId: string;
+  code?: string;
+  language?: SandboxLanguage;
+  selectedAnswer?: string;
+  clientMarkedCorrect?: boolean;
+  clientResult?: string;
+}
+
+interface ExerciseAssertion {
+  type: 'includes' | 'output_includes';
+  value: string;
+  message?: string;
+}
 
 @Injectable()
 export class CoursesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private sandboxService: SandboxService
+  ) {}
 
   async listCourses() {
     return this.prisma.course.findMany();
@@ -55,92 +75,191 @@ export class CoursesService {
     });
   }
 
-  async submitStep(userId: string, stepId: string, code: string, isCorrect: boolean, result: string) {
-    // Save submission
+  async submitStep(input: SubmitStepInput) {
+    const step = await this.prisma.step.findUnique({
+      where: { id: input.stepId },
+      include: { part: true }
+    });
+
+    if (!step) {
+      throw new NotFoundException(`Step ${input.stepId} not found`);
+    }
+
+    const check = await this.checkStep(input, step);
+
     await this.prisma.submission.create({
       data: {
-        userId,
-        stepId,
-        code,
-        result,
-        isCorrect
+        userId: input.userId,
+        stepId: input.stepId,
+        code: input.code || input.selectedAnswer || '',
+        result: check.result,
+        isCorrect: check.isCorrect
       }
     });
 
-    if (isCorrect) {
+    if (check.isCorrect) {
       await this.prisma.stepProgress.upsert({
-        where: { userId_stepId: { userId, stepId } },
+        where: { userId_stepId: { userId: input.userId, stepId: input.stepId } },
         update: { completed: true },
-        create: { userId, stepId, completed: true }
+        create: { userId: input.userId, stepId: input.stepId, completed: true }
       });
 
-      const step = await this.prisma.step.findUnique({
-        where: { id: stepId },
-        include: { part: true }
-      });
+      await this.completePartIfReady(input.userId, step.part);
+    }
 
-      if (step) {
-        const part = step.part;
-        const partSteps = await this.prisma.step.findMany({
-          where: { partId: part.id }
-        });
+    return {
+      success: true,
+      isCorrect: check.isCorrect,
+      result: check.result,
+      feedback: check.feedback
+    };
+  }
 
-        const completedCount = await this.prisma.stepProgress.count({
-          where: {
-            userId,
-            stepId: { in: partSteps.map(s => s.id) },
-            completed: true
-          }
-        });
+  private async checkStep(input: SubmitStepInput, step: any) {
+    const content = this.parseJson(step.contentJson);
+    const exercise = this.parseJson(step.exerciseJson || '{}');
 
-        if (completedCount === partSteps.length && partSteps.length > 0) {
-          await this.prisma.partProgress.upsert({
-            where: { userId_partId: { userId, partId: part.id } },
-            update: { status: 'COMPLETED' },
-            create: { userId, partId: part.id, status: 'COMPLETED' }
-          });
+    if (step.type === 'CHECKPOINT') {
+      const isCorrect = Boolean(input.selectedAnswer) && input.selectedAnswer === content.answer;
+      return {
+        isCorrect,
+        result: input.selectedAnswer || '',
+        feedback: isCorrect
+          ? '✅ Правильно.'
+          : '❌ Спробуй ще раз і перечитай приклад.'
+      };
+    }
 
-          const nextPart = await this.prisma.coursePart.findFirst({
-            where: {
-              themeId: part.themeId,
-              order: part.order + 1
-            }
-          });
+    if (!step.exerciseJson) {
+      return {
+        isCorrect: input.clientMarkedCorrect ?? true,
+        result: input.clientResult || '',
+        feedback: 'Крок зараховано.'
+      };
+    }
 
-          if (nextPart) {
-            await this.prisma.partProgress.upsert({
-              where: { userId_partId: { userId, partId: nextPart.id } },
-              update: { status: 'NOT_STARTED' },
-              create: { userId, partId: nextPart.id, status: 'NOT_STARTED' }
-            });
-          } else {
-            const currentTheme = await this.prisma.theme.findUnique({
-              where: { id: part.themeId }
-            });
-            if (currentTheme) {
-              const nextTheme = await this.prisma.theme.findFirst({
-                where: {
-                  courseId: currentTheme.courseId,
-                  order: currentTheme.order + 1
-                },
-                include: { parts: { orderBy: { order: 'asc' }, take: 1 } }
-              });
+    const runResult = await this.sandboxService.runCode(input.code || '', input.language);
+    const combinedOutput = [runResult.stdout, runResult.stderr].filter(Boolean).join('\n');
 
-              if (nextTheme && nextTheme.parts[0]) {
-                const firstPart = nextTheme.parts[0];
-                await this.prisma.partProgress.upsert({
-                  where: { userId_partId: { userId, partId: firstPart.id } },
-                  update: { status: 'NOT_STARTED' },
-                  create: { userId, partId: firstPart.id, status: 'NOT_STARTED' }
-                });
-              }
-            }
-          }
-        }
+    if (!runResult.success) {
+      return {
+        isCorrect: false,
+        result: combinedOutput,
+        feedback: this.explainCommonError(combinedOutput)
+      };
+    }
+
+    const assertions = Array.isArray(exercise.assertions) ? exercise.assertions as ExerciseAssertion[] : [];
+    for (const assertion of assertions) {
+      if (assertion.type === 'includes' && !(input.code || '').includes(assertion.value)) {
+        return {
+          isCorrect: false,
+          result: combinedOutput,
+          feedback: assertion.message || `Код має містити: ${assertion.value}`
+        };
+      }
+
+      if (assertion.type === 'output_includes' && !combinedOutput.includes(assertion.value)) {
+        return {
+          isCorrect: false,
+          result: combinedOutput,
+          feedback: assertion.message || `Вивід має містити: ${assertion.value}`
+        };
       }
     }
 
-    return { success: true };
+    if (exercise.expectedOutput && !combinedOutput.includes(exercise.expectedOutput)) {
+      return {
+        isCorrect: false,
+        result: combinedOutput,
+        feedback: `Очікуваний вивід має містити: ${exercise.expectedOutput}`
+      };
+    }
+
+    return {
+      isCorrect: true,
+      result: combinedOutput,
+      feedback: '✅ Відмінно. Завдання виконано.'
+    };
+  }
+
+  private async completePartIfReady(userId: string, part: any) {
+    const partSteps = await this.prisma.step.findMany({
+      where: { partId: part.id, published: true }
+    });
+
+    const completedCount = await this.prisma.stepProgress.count({
+      where: {
+        userId,
+        stepId: { in: partSteps.map(s => s.id) },
+        completed: true
+      }
+    });
+
+    if (completedCount !== partSteps.length || partSteps.length === 0) {
+      await this.prisma.partProgress.upsert({
+        where: { userId_partId: { userId, partId: part.id } },
+        update: { status: 'IN_PROGRESS' },
+        create: { userId, partId: part.id, status: 'IN_PROGRESS' }
+      });
+      return;
+    }
+
+    await this.prisma.partProgress.upsert({
+      where: { userId_partId: { userId, partId: part.id } },
+      update: { status: 'COMPLETED' },
+      create: { userId, partId: part.id, status: 'COMPLETED' }
+    });
+
+    const nextPart = await this.findNextPart(part);
+    if (nextPart) {
+      await this.prisma.partProgress.upsert({
+        where: { userId_partId: { userId, partId: nextPart.id } },
+        update: { status: 'NOT_STARTED' },
+        create: { userId, partId: nextPart.id, status: 'NOT_STARTED' }
+      });
+    }
+  }
+
+  private async findNextPart(part: any) {
+    const sameThemeNext = await this.prisma.coursePart.findFirst({
+      where: { themeId: part.themeId, order: { gt: part.order } },
+      orderBy: { order: 'asc' }
+    });
+    if (sameThemeNext) return sameThemeNext;
+
+    const currentTheme = await this.prisma.theme.findUnique({ where: { id: part.themeId } });
+    if (!currentTheme) return null;
+
+    const nextTheme = await this.prisma.theme.findFirst({
+      where: { courseId: currentTheme.courseId, order: { gt: currentTheme.order } },
+      orderBy: { order: 'asc' },
+      include: { parts: { orderBy: { order: 'asc' }, take: 1 } }
+    });
+
+    return nextTheme?.parts[0] || null;
+  }
+
+  private parseJson(value: string | null | undefined) {
+    if (!value) return {};
+    try {
+      return JSON.parse(value);
+    } catch {
+      return {};
+    }
+  }
+
+  private explainCommonError(error: string) {
+    if (error.includes('Unexpected identifier') || error.includes('Unexpected token')) {
+      return "Схоже на синтаксичну помилку. Для об'єкта перевір коми між полями та закриваючу дужку.";
+    }
+    if (error.includes('is not defined')) {
+      return 'Назва використовується до створення або написана не так само, як у визначенні.';
+    }
+    if (error.includes('timed out')) {
+      return 'Код виконувався занадто довго. Перевір, чи немає нескінченного циклу.';
+    }
+    return 'Код запустився з помилкою. Подивись на перший рядок помилки та місце, яке він показує.';
   }
 
 
@@ -170,4 +289,3 @@ export class CoursesService {
     });
   }
 }
-

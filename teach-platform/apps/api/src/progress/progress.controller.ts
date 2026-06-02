@@ -10,9 +10,23 @@ export class ProgressController {
     return this.progressService.getPendingRequests();
   }
 
+  @Post("request")
+  createUnlockRequest(
+    @Body("userId") userId: string,
+    @Body("partId") partId: string,
+    @Body("message") message?: string
+  ) {
+    return this.progressService.createUnlockRequest(userId, partId, message);
+  }
+
   @Post("approve/:requestId")
   approveRequest(@Param("requestId") requestId: string) {
     return this.progressService.approveRequest(requestId);
+  }
+
+  @Post("reject/:requestId")
+  rejectRequest(@Param("requestId") requestId: string) {
+    return this.progressService.rejectRequest(requestId);
   }
 
   @Get(":studentId")
@@ -20,4 +34,3 @@ export class ProgressController {
     return this.progressService.getStudentProgress(studentId);
   }
 }
-

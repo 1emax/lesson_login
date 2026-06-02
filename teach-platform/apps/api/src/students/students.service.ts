@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 
 @Injectable()
@@ -20,6 +20,7 @@ export class StudentsService {
   getGroups() {
     return this.prisma.group.findMany({
       include: {
+        course: true,
         members: {
           include: {
             user: true
@@ -82,7 +83,9 @@ export class StudentsService {
 
       heatmapHeaders = users.map(u => ({ id: u.id, name: u.name.split(' ')[0] }));
       
+      const heatmapCourseId = firstGroup.courseId || 'c_python';
       const themes = await this.prisma.theme.findMany({
+        where: { courseId: heatmapCourseId },
         orderBy: { order: 'asc' },
         include: { parts: true }
       });
@@ -150,39 +153,6 @@ export class StudentsService {
       ...helpActivities,
       ...submissionActivities
     ];
-
-    // Add Mock timeline activities to match the design rich logs
-    activity.push({
-      id: 'mock_act_group',
-      type: 'success',
-      icon: '✅',
-      text: '<strong>Група А:</strong> 6/8 учнів завершили Частину 2',
-      time: new Date(Date.now() - 3600000) // 1 hour ago
-    });
-
-    activity.push({
-      id: 'mock_act_ai',
-      type: 'ai',
-      icon: '🤖',
-      text: 'AI чернетка готова: «<strong>Цикли while</strong>»',
-      time: new Date(Date.now() - 7200000) // 2 hours ago
-    });
-
-    activity.push({
-      id: 'mock_act_diag',
-      type: 'diagnose',
-      icon: '📈',
-      text: '<strong>Настя</strong> пройшла діагностику: 4/5',
-      time: new Date(Date.now() - 10800000) // 3 hours ago
-    });
-
-    activity.push({
-      id: 'mock_act_gate',
-      type: 'success',
-      icon: '🎯',
-      text: "<strong>Аня</strong> завершила Skill Gate «Об'єкти»",
-      time: new Date(Date.now() - 86400000) // yesterday
-    });
 
     const sortedActivity = activity
       .sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())
@@ -339,6 +309,19 @@ export class StudentsService {
   }
 
   async getStudentProgress(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        groupMemberships: {
+          include: { group: true }
+        }
+      }
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
     const completedPartsCount = await this.prisma.partProgress.count({
       where: { userId, status: 'COMPLETED' }
     });
@@ -349,7 +332,12 @@ export class StudentsService {
       ? Math.round((completedPartsCount / totalPartsCount) * 100) 
       : 0;
 
+    const assignedCourseIds = user.groupMemberships
+      .map((membership) => membership.group.courseId)
+      .filter((courseId): courseId is string => Boolean(courseId));
+
     const courses = await this.prisma.course.findMany({
+      where: assignedCourseIds.length > 0 ? { id: { in: Array.from(new Set(assignedCourseIds)) } } : undefined,
       include: {
         themes: {
           include: {
@@ -482,6 +470,3 @@ export class StudentsService {
     });
   }
 }
-
-
-

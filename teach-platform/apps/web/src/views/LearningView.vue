@@ -18,6 +18,7 @@ const route = useRoute();
 const watchStore = useWatchStore();
 const lessonStore = useLessonStore();
 const authStore = useAuthStore();
+const currentRole = computed(() => authStore.user?.role?.toString().toUpperCase());
 
 const partData = ref<any>(null);
 const currentStepIndex = ref(0);
@@ -40,16 +41,17 @@ const aiHint = ref<string | null>(null);
 onMounted(async () => {
   window.addEventListener('mousemove', handleMouseMove);
   const partId = route.params.partId as string || 'p_python_objects';
-  if (authStore.user?.role === 'student') {
+  const mountedUser = authStore.user;
+  if (currentRole.value === 'STUDENT' && mountedUser) {
     lessonStore.emitStudentStatus(
-      authStore.user,
+      mountedUser,
       'active',
       undefined,
       partId,
       currentStepIndex.value + 1,
       attempts.value
     );
-    watchStore.joinWatchRoom(authStore.user.id);
+    watchStore.joinWatchRoom(mountedUser.id);
     socket.on('help:resolved', () => {
       if (authStore.user) {
         lessonStore.emitStudentStatus(
@@ -91,7 +93,7 @@ onMounted(async () => {
 
 const runCode = async () => {
   try {
-    const res = await api.post('/sandbox/run', { code: codeInput.value });
+    const res = await api.post('/sandbox/run', { code: codeInput.value, language: 'javascript' });
     consoleOutput.value = `> run \n${res.data.stdout}\n${res.data.stderr}`;
   } catch (e: any) {
     consoleOutput.value = `> error \n${e.message}`;
@@ -102,58 +104,15 @@ const submitCode = async () => {
   isSubmitting.value = true;
   attempts.value++;
   try {
-    const runRes = await api.post('/sandbox/run', { code: codeInput.value });
-    const output = runRes.data.stdout + '\n' + runRes.data.stderr;
-    
-    let isCorrect = false;
-    let assertionError = '';
-
-    if (currentStep.value?.exerciseJson) {
-      try {
-        const exercise = JSON.parse(currentStep.value.exerciseJson);
-        if (exercise.assertions && Array.isArray(exercise.assertions)) {
-          isCorrect = true;
-          for (const assertion of exercise.assertions) {
-            if (assertion.type === 'includes' && !codeInput.value.includes(assertion.value)) {
-              isCorrect = false;
-              assertionError = assertion.message || `Код має містити: ${assertion.value}`;
-              break;
-            }
-            if (assertion.type === 'output_includes' && !output.includes(assertion.value)) {
-              isCorrect = false;
-              assertionError = assertion.message || `Вивід має містити: ${assertion.value}`;
-              break;
-            }
-          }
-        } else if (exercise.expectedOutput) {
-          isCorrect = output.trim().includes(exercise.expectedOutput.trim());
-        } else {
-          isCorrect = output.includes("Барсік") || output.includes("dog") || (output.trim().length > 0 && !runRes.data.stderr);
-        }
-      } catch (e) {
-        isCorrect = output.includes("Барсік") || output.includes("dog");
-      }
-    } else {
-      isCorrect = output.includes("Барсік") || output.includes("dog");
-    }
-
-    let feedback = isCorrect ? '✅ Відмінно!' : '❌ Спробуй ще.';
-    if (!isCorrect && assertionError) {
-      feedback += `\n💡 ${assertionError}`;
-    }
-    consoleOutput.value = `> run \n${output}\n${feedback}`;
-    
     if (authStore.user && currentStep.value) {
-      await api.post(`/courses/${partData.value.id}/steps/${currentStep.value.id}/submit`, {
+      const submitRes = await api.post(`/courses/${partData.value.id}/steps/${currentStep.value.id}/submit`, {
         userId: authStore.user.id,
         code: codeInput.value,
-        isCorrect,
-        result: output
+        language: 'javascript'
       });
-    }
 
-    if (isCorrect) {
-      isCompleted.value = true;
+      consoleOutput.value = `> submit \n${submitRes.data.result || ''}\n${submitRes.data.feedback || ''}`;
+      isCompleted.value = Boolean(submitRes.data.isCorrect);
     }
   } catch (e: any) {
     consoleOutput.value = `> error \n${e.message}`;
@@ -257,14 +216,15 @@ const nextStep = () => {
 };
 
 const handleMouseMove = (e: MouseEvent) => {
-  if (authStore.user?.role === 'student') {
+  const studentUser = authStore.user;
+  if (currentRole.value === 'STUDENT' && studentUser) {
     const relativeX = e.clientX / window.innerWidth;
     const relativeY = e.clientY / window.innerHeight;
     socket.emit('student:cursorMove', {
-      studentId: authStore.user.id,
+      studentId: studentUser.id,
       x: relativeX,
       y: relativeY,
-      name: authStore.user.name
+      name: studentUser.name
     });
   }
 };
@@ -299,10 +259,11 @@ watch(currentStepIndex, (newIdx) => {
 });
 
 watch([codeInput, consoleOutput, currentStepIndex], () => {
-  if (authStore.user?.role === 'student') {
+  const studentUser = authStore.user;
+  if (currentRole.value === 'STUDENT' && studentUser) {
     const partId = route.params.partId as string || 'p_python_objects';
     lessonStore.emitStudentStatus(
-      authStore.user,
+      studentUser,
       'active',
       undefined,
       partId,
@@ -310,7 +271,7 @@ watch([codeInput, consoleOutput, currentStepIndex], () => {
       attempts.value
     );
     socket.emit('student:workspaceUpdate', {
-      studentId: authStore.user.id,
+      studentId: studentUser.id,
       code: codeInput.value,
       consoleOutput: consoleOutput.value,
       currentStepIndex: currentStepIndex.value,
@@ -347,7 +308,7 @@ const parsedContent = computed(() => {
 
 onUnmounted(() => {
   window.removeEventListener('mousemove', handleMouseMove);
-  if (authStore.user?.role === 'student') {
+  if (currentRole.value === 'STUDENT') {
     const partId = route.params.partId as string || 'p_python_objects';
     lessonStore.emitStudentStatus(
       authStore.user,
@@ -664,4 +625,3 @@ onUnmounted(() => {
   tab-size: 4;
 }
 </style>
-

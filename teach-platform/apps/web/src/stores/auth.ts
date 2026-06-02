@@ -10,6 +10,8 @@ export interface User {
   email: string;
   role: Role;
   avatarInitials: string;
+  approved?: boolean;
+  status?: string;
 }
 
 export const useAuthStore = defineStore('auth', () => {
@@ -33,7 +35,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
   };
 
-  const login = async (payload: { email?: string; password?: string; role?: Role }) => {
+  const login = async (payload: { email?: string; password?: string }) => {
     isLoading.value = true;
     try {
       const response = await api.post('/auth/login', payload);
@@ -54,11 +56,7 @@ export const useAuthStore = defineStore('auth', () => {
     isLoading.value = true;
     try {
       const response = await api.post('/auth/register', payload);
-      const { access_token, user: userData } = response.data;
-      
-      localStorage.setItem('skillforge-token', access_token);
-      user.value = userData;
-      return user.value;
+      return response.data;
     } catch (e) {
       console.error('Register failed', e);
       throw e;
@@ -74,4 +72,3 @@ export const useAuthStore = defineStore('auth', () => {
 
   return { user, isAuthenticated, isLoading, login, register, logout, restoreSession };
 });
-

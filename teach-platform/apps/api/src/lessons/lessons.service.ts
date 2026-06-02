@@ -27,6 +27,11 @@ export class LessonsService {
   }
 
   async startLesson(groupId: string) {
+    await this.prisma.lessonSession.updateMany({
+      where: { groupId, active: true },
+      data: { active: false, endedAt: new Date() }
+    });
+
     return this.prisma.lessonSession.create({
       data: { groupId, active: true }
     });
@@ -38,5 +43,36 @@ export class LessonsService {
       data: { active: false, endedAt: new Date() }
     });
   }
-}
 
+  async updatePresence(payload: {
+    sessionId: string;
+    userId: string;
+    state: string;
+    codeSnapshot?: string;
+  }) {
+    return this.prisma.lessonPresence.upsert({
+      where: {
+        sessionId_userId: {
+          sessionId: payload.sessionId,
+          userId: payload.userId
+        }
+      },
+      update: {
+        state: payload.state,
+        codeSnapshot: payload.codeSnapshot,
+        leftAt: null
+      },
+      create: {
+        sessionId: payload.sessionId,
+        userId: payload.userId,
+        state: payload.state,
+        codeSnapshot: payload.codeSnapshot
+      },
+      include: {
+        user: {
+          select: { id: true, name: true, avatarInitials: true }
+        }
+      }
+    });
+  }
+}

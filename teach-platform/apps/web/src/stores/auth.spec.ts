@@ -25,12 +25,12 @@ describe('Auth Store', () => {
     const store = useAuthStore();
     
     // Mock the API response
-    const mockUser = { id: '1', name: 'Test User', email: 'test@example.com', role: 'student', avatarInitials: 'TU' };
-    vi.mocked(api.post).mockResolvedValueOnce({ data: mockUser });
+    const mockUser = { id: '1', name: 'Test User', email: 'test@example.com', role: 'STUDENT', avatarInitials: 'TU' };
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { access_token: 'test-token', user: mockUser } });
 
-    await store.login({ role: 'student' });
+    await store.login({ email: 'test@example.com', password: 'password123' });
 
-    expect(api.post).toHaveBeenCalledWith('/auth/login', { role: 'student' });
+    expect(api.post).toHaveBeenCalledWith('/auth/login', { email: 'test@example.com', password: 'password123' });
     expect(store.user).toEqual(mockUser);
     expect(store.isAuthenticated).toBe(true);
   });

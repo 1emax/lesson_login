@@ -88,6 +88,33 @@ export class ProgressService {
     });
   }
 
+  async createUnlockRequest(userId: string, partId: string, message?: string) {
+    const part = await this.prisma.coursePart.findUnique({ where: { id: partId } });
+    if (!part) {
+      throw new NotFoundException('Part not found');
+    }
+
+    const existing = await this.prisma.unlockRequest.findFirst({
+      where: { userId, partId, status: 'PENDING' }
+    });
+
+    if (existing) {
+      return existing;
+    }
+
+    const request = await this.prisma.unlockRequest.create({
+      data: { userId, partId, status: 'PENDING' }
+    });
+
+    await this.prisma.partProgress.upsert({
+      where: { userId_partId: { userId, partId } },
+      update: { status: 'PENDING_UNLOCK' },
+      create: { userId, partId, status: 'PENDING_UNLOCK' }
+    });
+
+    return { ...request, message };
+  }
+
   async approveRequest(requestId: string) {
     const request = await this.prisma.unlockRequest.findUnique({
       where: { id: requestId }
@@ -124,5 +151,19 @@ export class ProgressService {
 
     return updatedRequest;
   }
-}
 
+  async rejectRequest(requestId: string) {
+    const request = await this.prisma.unlockRequest.findUnique({
+      where: { id: requestId }
+    });
+
+    if (!request) {
+      throw new NotFoundException('Unlock request not found');
+    }
+
+    return this.prisma.unlockRequest.update({
+      where: { id: requestId },
+      data: { status: 'REJECTED' }
+    });
+  }
+}

@@ -11,8 +11,13 @@ export class PromptsController {
   }
 
   @Post("diagnose")
-  diagnose(@Body() body: { code: string, errorMsg: string, task: string }) {
-    return this.promptsService.diagnoseStudentStruggle(body.code, body.errorMsg, body.task);
+  async diagnose(@Body() body: { code: string; errorMsg?: string; task?: string; taskDescription?: string }) {
+    const feedback = await this.promptsService.diagnoseStudentStruggle(
+      body.code,
+      body.errorMsg || '',
+      body.task || body.taskDescription || 'Поточне завдання'
+    );
+    return { feedback };
   }
 
   @Get("analytics")
@@ -20,4 +25,3 @@ export class PromptsController {
     return this.promptsService.getAnalytics();
   }
 }
-

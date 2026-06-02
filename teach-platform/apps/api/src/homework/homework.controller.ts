@@ -21,4 +21,19 @@ export class HomeworkController {
   listHomeworkForCourse(@Param("courseId") courseId: string) {
     return this.homeworkService.listHomeworkForCourse(courseId);
   }
+
+  @Get("student/:userId")
+  listHomeworkForStudent(@Param("userId") userId: string) {
+    return this.homeworkService.listHomeworkForStudent(userId);
+  }
+
+  @Post(":homeworkId/submit")
+  submitHomework(
+    @Param("homeworkId") homeworkId: string,
+    @Body("userId") userId: string,
+    @Body("answersJson") answersJson: string,
+    @Body("score") score?: number
+  ) {
+    return this.homeworkService.submitHomework(homeworkId, userId, answersJson, score);
+  }
 }

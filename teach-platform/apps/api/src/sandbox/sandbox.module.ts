@@ -4,6 +4,7 @@ import { SandboxService } from './sandbox.service';
 
 @Module({
   controllers: [SandboxController],
-  providers: [SandboxService]
+  providers: [SandboxService],
+  exports: [SandboxService],
 })
 export class SandboxModule {}
