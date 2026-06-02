@@ -9,6 +9,7 @@
       <div class="topbar__nav">
         <RouterLink class="nav-link" to="/student">{{ t("nav.student") }}</RouterLink>
         <RouterLink class="nav-link" to="/teacher">{{ t("nav.teacher") }}</RouterLink>
+        <RouterLink class="nav-link" to="/teacher/courses">{{ t("nav.courses") }}</RouterLink>
         <RouterLink class="nav-link" to="/teacher/lesson/g_python_a">{{ t("nav.lesson") }}</RouterLink>
         <RouterLink class="nav-link" to="/teacher/homework">{{ t("nav.homework") }}</RouterLink>
         <RouterLink class="nav-link" to="/teacher/analytics/ai">{{ t("nav.analytics") }}</RouterLink>

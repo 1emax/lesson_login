@@ -6,6 +6,7 @@ type TranslationKey =
   | "nav.student"
   | "nav.students"
   | "nav.teacher"
+  | "nav.courses"
   | "nav.lesson"
   | "nav.homework"
   | "nav.analytics"
@@ -93,6 +94,7 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
     "nav.student": "Учень",
     "nav.students": "Учні",
     "nav.teacher": "Вчитель",
+    "nav.courses": "Курси",
     "nav.lesson": "Живий урок",
     "nav.homework": "ДЗ",
     "nav.analytics": "AI аналітика",
@@ -179,6 +181,7 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
     "nav.student": "Ученик",
     "nav.students": "Ученики",
     "nav.teacher": "Учитель",
+    "nav.courses": "Курсы",
     "nav.lesson": "Живой урок",
     "nav.homework": "ДЗ",
     "nav.analytics": "AI аналитика",

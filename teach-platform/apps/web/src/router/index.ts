@@ -5,8 +5,10 @@ import HomeworkView from "@/views/HomeworkView.vue";
 import LearningView from "@/views/LearningView.vue";
 import LiveLessonView from "@/views/LiveLessonView.vue";
 import LoginView from "@/views/LoginView.vue";
+import PendingApprovalView from "@/views/PendingApprovalView.vue";
 import StudentHomeView from "@/views/StudentHomeView.vue";
 import TeacherDashboardView from "@/views/TeacherDashboardView.vue";
+import TeacherCoursesView from "@/views/TeacherCoursesView.vue";
 import WatchStudentView from "@/views/WatchStudentView.vue";
 import TeacherUsersView from "@/views/TeacherUsersView.vue";
 import { useAuthStore } from "@/stores/auth";
@@ -16,11 +18,13 @@ export const router = createRouter({
   routes: [
     { path: "/", redirect: "/login" },
     { path: "/login", component: LoginView, meta: { layout: 'auth' } },
+    { path: "/pending", component: PendingApprovalView, meta: { layout: 'auth' } },
     { path: "/student", component: StudentHomeView, meta: { layout: 'app', requiresAuth: true, roles: ['STUDENT'], requiresApproved: true } },
     { path: "/student/course/:courseId", component: CourseView, meta: { layout: 'app', requiresAuth: true, roles: ['STUDENT'], requiresApproved: true } },
     { path: "/student/learn/:partId", component: LearningView, meta: { layout: 'app', requiresAuth: true, roles: ['STUDENT'], requiresApproved: true } },
     { path: "/teacher", component: TeacherDashboardView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
     { path: "/teacher/users", component: TeacherUsersView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
+    { path: "/teacher/courses", component: TeacherCoursesView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
     { path: "/teacher/lesson/group-python-a", redirect: "/teacher/lesson/g_python_a" },
     { path: "/teacher/lesson/:groupId", component: LiveLessonView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
     { path: "/teacher/watch/:id", component: WatchStudentView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
@@ -51,6 +55,10 @@ router.beforeEach(async (to, _from, next) => {
   const role = normalizeRole(authStore.user?.role);
 
   if (to.path === '/login' && authStore.isAuthenticated) {
+    if (role === 'STUDENT' && authStore.user?.approved === false) {
+      next('/pending');
+      return;
+    }
     next(homeForRole(role));
     return;
   }
@@ -66,8 +74,7 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   if (requiresApproved && authStore.user?.approved === false) {
-    authStore.logout();
-    next('/login');
+    next('/pending');
     return;
   }
 

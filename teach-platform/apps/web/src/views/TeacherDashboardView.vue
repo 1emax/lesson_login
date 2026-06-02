@@ -206,7 +206,7 @@ const scrollToActivity = () => {
               <span class="qa-icon">➕</span>
               <span>{{ t('teacher.quick.createCourse') }}</span>
             </div>
-            <div class="quick-action animate-slideUp stagger-2" @click="router.push('/teacher')">
+            <div class="quick-action animate-slideUp stagger-2" @click="router.push('/teacher/courses')">
               <span class="qa-icon">📝</span>
               <span>{{ t('teacher.quick.editContent') }}</span>
             </div>

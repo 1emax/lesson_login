@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { SandboxLanguage, SandboxService } from "../sandbox/sandbox.service";
+import { StepType } from "@prisma/client";
 
 interface SubmitStepInput {
   userId: string;
@@ -16,6 +17,24 @@ interface ExerciseAssertion {
   type: 'includes' | 'output_includes';
   value: string;
   message?: string;
+}
+
+interface UpdateCourseInput {
+  title?: string;
+  icon?: string;
+  description?: string;
+}
+
+interface UpdatePartInput {
+  title?: string;
+  stepsCount?: number;
+}
+
+interface UpdateStepInput {
+  type?: StepType;
+  contentJson?: string;
+  exerciseJson?: string | null;
+  published?: boolean;
 }
 
 @Injectable()
@@ -295,5 +314,63 @@ export class CoursesService {
         description: description || ''
       }
     });
+  }
+
+  async updateCourse(courseId: string, payload: UpdateCourseInput) {
+    const existing = await this.prisma.course.findUnique({ where: { id: courseId } });
+    if (!existing) throw new NotFoundException(`Course ${courseId} was not found`);
+
+    return this.prisma.course.update({
+      where: { id: courseId },
+      data: {
+        title: payload.title?.trim() || undefined,
+        icon: payload.icon?.trim() || undefined,
+        description: payload.description ?? undefined
+      }
+    });
+  }
+
+  async updatePart(partId: string, payload: UpdatePartInput) {
+    const existing = await this.prisma.coursePart.findUnique({ where: { id: partId } });
+    if (!existing) throw new NotFoundException(`Part ${partId} was not found`);
+
+    return this.prisma.coursePart.update({
+      where: { id: partId },
+      data: {
+        title: payload.title?.trim() || undefined,
+        stepsCount: typeof payload.stepsCount === 'number' ? payload.stepsCount : undefined
+      }
+    });
+  }
+
+  async updateStep(stepId: string, payload: UpdateStepInput) {
+    const existing = await this.prisma.step.findUnique({ where: { id: stepId } });
+    if (!existing) throw new NotFoundException(`Step ${stepId} was not found`);
+
+    if (payload.contentJson !== undefined) {
+      this.assertJson(payload.contentJson, 'contentJson');
+    }
+
+    if (payload.exerciseJson) {
+      this.assertJson(payload.exerciseJson, 'exerciseJson');
+    }
+
+    return this.prisma.step.update({
+      where: { id: stepId },
+      data: {
+        type: payload.type,
+        contentJson: payload.contentJson,
+        exerciseJson: payload.exerciseJson,
+        published: payload.published
+      }
+    });
+  }
+
+  private assertJson(value: string, fieldName: string) {
+    try {
+      JSON.parse(value);
+    } catch {
+      throw new BadRequestException(`${fieldName} must be valid JSON`);
+    }
   }
 }

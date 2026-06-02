@@ -84,6 +84,7 @@ onMounted(async () => {
           <template v-if="role === 'TEACHER'">
             <router-link to="/teacher" class="nav-link" active-class="active">{{ t('nav.teacher') }}</router-link>
             <router-link to="/teacher/users" class="nav-link" active-class="active">{{ t('nav.students') }}</router-link>
+            <router-link to="/teacher/courses" class="nav-link" active-class="active">{{ t('nav.courses') }}</router-link>
             <router-link :to="defaultLiveLessonRoute" class="nav-link" active-class="active">{{ t('nav.lesson') }}</router-link>
             <router-link to="/teacher/homework" class="nav-link" active-class="active">{{ t('nav.homework') }}</router-link>
             <router-link to="/teacher/analytics/ai" class="nav-link" active-class="active">{{ t('nav.analytics') }}</router-link>

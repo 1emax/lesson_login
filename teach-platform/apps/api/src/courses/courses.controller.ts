@@ -1,6 +1,7 @@
-import { Controller, Get, Param, Post, Body } from "@nestjs/common";
+import { Controller, Get, Param, Post, Body, Patch } from "@nestjs/common";
 import { CoursesService } from "./courses.service";
 import { SandboxLanguage } from "../sandbox/sandbox.service";
+import { StepType } from "@prisma/client";
 
 @Controller("courses")
 export class CoursesController {
@@ -59,5 +60,29 @@ export class CoursesController {
   @Post()
   createCourse(@Body() payload: { title: string; icon?: string; description?: string }) {
     return this.coursesService.createCourse(payload);
+  }
+
+  @Patch(":courseId")
+  updateCourse(
+    @Param("courseId") courseId: string,
+    @Body() payload: { title?: string; icon?: string; description?: string }
+  ) {
+    return this.coursesService.updateCourse(courseId, payload);
+  }
+
+  @Patch("parts/:partId")
+  updatePart(
+    @Param("partId") partId: string,
+    @Body() payload: { title?: string; stepsCount?: number }
+  ) {
+    return this.coursesService.updatePart(partId, payload);
+  }
+
+  @Patch("steps/:stepId")
+  updateStep(
+    @Param("stepId") stepId: string,
+    @Body() payload: { type?: StepType; contentJson?: string; exerciseJson?: string | null; published?: boolean }
+  ) {
+    return this.coursesService.updateStep(stepId, payload);
   }
 }

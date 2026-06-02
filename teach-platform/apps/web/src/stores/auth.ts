@@ -46,7 +46,6 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = userData;
       return user.value;
     } catch (e) {
-      console.error('Login failed', e);
       throw e;
     } finally {
       isLoading.value = false;
@@ -59,7 +58,6 @@ export const useAuthStore = defineStore('auth', () => {
       const response = await api.post('/auth/register', payload);
       return response.data;
     } catch (e) {
-      console.error('Register failed', e);
       throw e;
     } finally {
       isLoading.value = false;

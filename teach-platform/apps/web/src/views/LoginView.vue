@@ -26,7 +26,12 @@ const handleLogin = async () => {
     } else if (user) {
       router.push('/student');
     }
-  } catch (e) {
+  } catch (e: any) {
+    if (e?.response?.status === 403) {
+      localStorage.setItem('skillforge-pending-email', loginEmail.value);
+      router.push('/pending');
+      return;
+    }
     alert('Помилка входу. Перевірте email або пароль.');
   }
 };
@@ -40,7 +45,8 @@ const handleRegister = async () => {
       email: regEmail.value, 
       password: regPassword.value 
     });
-    activeView.value = 'success';
+    localStorage.setItem('skillforge-pending-email', regEmail.value);
+    router.push('/pending');
   } catch (e) {
     alert('Помилка реєстрації. Можливо, email вже використовується.');
   }

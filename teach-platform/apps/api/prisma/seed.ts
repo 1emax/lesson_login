@@ -254,33 +254,131 @@ async function main() {
     where: { id: 's_web_obj_1' },
     update: {
       contentJson: JSON.stringify({
-        text: "Сьогодні створимо об'єкт user, який зберігає дані майбутньої сторінки профілю.",
+        text: "Подивись на об'єкт user. У JavaScript об'єкт зберігає кілька пов'язаних значень під іменами полів.",
         code: "const user = {\n  name: \"Маша\",\n  age: 14,\n  city: \"Київ\"\n};\nconsole.log(user.name);"
-      }),
-      exerciseJson: JSON.stringify({
-        starterCode: "const user = {\n  name: \"\",\n  age: 0,\n  city: \"\"\n};\nconsole.log(user.name);",
-        assertions: [
-          { type: 'includes', value: 'name', message: "Додай поле name" },
-          { type: 'includes', value: 'age', message: "Додай поле age" },
-          { type: 'includes', value: 'city', message: "Додай поле city" }
-        ]
       })
     },
     create: {
       id: 's_web_obj_1',
       partId: 'p_web_js_objects',
       order: 1,
-      type: StepType.PRACTICE,
+      type: StepType.EXPLANATION,
       contentJson: JSON.stringify({
-        text: "Сьогодні створимо об'єкт user, який зберігає дані майбутньої сторінки профілю.",
+        text: "Подивись на об'єкт user. У JavaScript об'єкт зберігає кілька пов'язаних значень під іменами полів.",
         code: "const user = {\n  name: \"Маша\",\n  age: 14,\n  city: \"Київ\"\n};\nconsole.log(user.name);"
       }),
+      published: true
+    }
+  });
+
+  await prisma.step.upsert({
+    where: { id: 's_web_obj_2' },
+    update: {
+      partId: 'p_web_js_objects',
+      order: 2,
+      type: StepType.CHECKPOINT,
+      contentJson: JSON.stringify({
+        question: 'Що виведе console.log(user.city)?',
+        options: ['user', 'city', 'Київ', 'помилка'],
+        answer: 'Київ'
+      }),
+      exerciseJson: null,
+      published: true
+    },
+    create: {
+      id: 's_web_obj_2',
+      partId: 'p_web_js_objects',
+      order: 2,
+      type: StepType.CHECKPOINT,
+      contentJson: JSON.stringify({
+        question: 'Що виведе console.log(user.city)?',
+        options: ['user', 'city', 'Київ', 'помилка'],
+        answer: 'Київ'
+      }),
+      published: true
+    }
+  });
+
+  await prisma.step.upsert({
+    where: { id: 's_web_obj_3' },
+    update: {
+      partId: 'p_web_js_objects',
+      order: 3,
+      type: StepType.PRACTICE,
+      contentJson: JSON.stringify({
+        text: "Заповни об'єкт user і запусти код. Не додавай нову тему — тільки три поля."
+      }),
       exerciseJson: JSON.stringify({
+        language: 'javascript',
         starterCode: "const user = {\n  name: \"\",\n  age: 0,\n  city: \"\"\n};\nconsole.log(user.name);",
         assertions: [
-          { type: 'includes', value: 'name', message: "Додай поле name" },
-          { type: 'includes', value: 'age', message: "Додай поле age" },
-          { type: 'includes', value: 'city', message: "Додай поле city" }
+          { type: 'includes', value: 'name', message: 'Додай поле name' },
+          { type: 'includes', value: 'age', message: 'Додай поле age' },
+          { type: 'includes', value: 'city', message: 'Додай поле city' },
+          { type: 'includes', value: 'console.log', message: 'Запусти перевірку через console.log' }
+        ]
+      }),
+      published: true
+    },
+    create: {
+      id: 's_web_obj_3',
+      partId: 'p_web_js_objects',
+      order: 3,
+      type: StepType.PRACTICE,
+      contentJson: JSON.stringify({
+        text: "Заповни об'єкт user і запусти код. Не додавай нову тему — тільки три поля."
+      }),
+      exerciseJson: JSON.stringify({
+        language: 'javascript',
+        starterCode: "const user = {\n  name: \"\",\n  age: 0,\n  city: \"\"\n};\nconsole.log(user.name);",
+        assertions: [
+          { type: 'includes', value: 'name', message: 'Додай поле name' },
+          { type: 'includes', value: 'age', message: 'Додай поле age' },
+          { type: 'includes', value: 'city', message: 'Додай поле city' },
+          { type: 'includes', value: 'console.log', message: 'Запусти перевірку через console.log' }
+        ]
+      }),
+      published: true
+    }
+  });
+
+  await prisma.step.upsert({
+    where: { id: 's_web_obj_4' },
+    update: {
+      partId: 'p_web_js_objects',
+      order: 4,
+      type: StepType.SKILL_GATE,
+      contentJson: JSON.stringify({
+        text: "Міні-перевірка: створи об'єкт product з полями title, price, inStock і виведи title."
+      }),
+      exerciseJson: JSON.stringify({
+        language: 'javascript',
+        starterCode: "// Створи об'єкт product\n\nconst product = {\n  \n};\nconsole.log(product.title);",
+        assertions: [
+          { type: 'includes', value: 'product', message: "Об'єкт product має бути створений" },
+          { type: 'includes', value: 'title', message: 'Додай поле title' },
+          { type: 'includes', value: 'price', message: 'Додай поле price' },
+          { type: 'includes', value: 'inStock', message: 'Додай поле inStock' }
+        ]
+      }),
+      published: true
+    },
+    create: {
+      id: 's_web_obj_4',
+      partId: 'p_web_js_objects',
+      order: 4,
+      type: StepType.SKILL_GATE,
+      contentJson: JSON.stringify({
+        text: "Міні-перевірка: створи об'єкт product з полями title, price, inStock і виведи title."
+      }),
+      exerciseJson: JSON.stringify({
+        language: 'javascript',
+        starterCode: "// Створи об'єкт product\n\nconst product = {\n  \n};\nconsole.log(product.title);",
+        assertions: [
+          { type: 'includes', value: 'product', message: "Об'єкт product має бути створений" },
+          { type: 'includes', value: 'title', message: 'Додай поле title' },
+          { type: 'includes', value: 'price', message: 'Додай поле price' },
+          { type: 'includes', value: 'inStock', message: 'Додай поле inStock' }
         ]
       }),
       published: true
@@ -295,8 +393,8 @@ async function main() {
     where: { id: 's_obj_1' },
     update: {
       contentJson: JSON.stringify({
-        text: "Об'єкт у програмуванні — це як підписана коробка з окремими комірками для різних значень. Наприклад, об'єкт кіт може містити ім'я, вік та колір.",
-        code: "const cat = {\n  name: \"Барсік\",\n  age: 3,\n  color: \"рудий\"\n};\nconsole.log(cat.name);"
+        text: "У Python для кількох пов'язаних значень часто використовують словник. Словник має ключі та значення: ім'я, вік, колір.",
+        code: "cat = {\n  \"name\": \"Барсік\",\n  \"age\": 3,\n  \"color\": \"рудий\"\n}\nprint(cat[\"name\"])"
       })
     },
     create: { 
@@ -305,8 +403,8 @@ async function main() {
       order: 1, 
       type: StepType.EXPLANATION, 
       contentJson: JSON.stringify({
-        text: "Об'єкт у програмуванні — це як підписана коробка з окремими комірками для різних значень. Наприклад, об'єкт кіт може містити ім'я, вік та колір.",
-        code: "const cat = {\n  name: \"Барсік\",\n  age: 3,\n  color: \"рудий\"\n};\nconsole.log(cat.name);"
+        text: "У Python для кількох пов'язаних значень часто використовують словник. Словник має ключі та значення: ім'я, вік, колір.",
+        code: "cat = {\n  \"name\": \"Барсік\",\n  \"age\": 3,\n  \"color\": \"рудий\"\n}\nprint(cat[\"name\"])"
       }), 
       published: true 
     }
@@ -316,8 +414,8 @@ async function main() {
     where: { id: 's_obj_2' },
     update: {
       contentJson: JSON.stringify({
-        text: "🔍 Спробуй змінити: нижче наведено приклад об'єкта. Спробуй зчитати інше поле, наприклад колір або вік.",
-        code: "const cat = {\n  name: \"Барсік\",\n  age: 3,\n  color: \"рудий\"\n};\nconsole.log(cat.color);"
+        text: "Зміни ключ, який читаємо зі словника. Якщо хочемо колір, пишемо cat[\"color\"].",
+        code: "cat = {\n  \"name\": \"Барсік\",\n  \"age\": 3,\n  \"color\": \"рудий\"\n}\nprint(cat[\"color\"])"
       })
     },
     create: { 
@@ -326,8 +424,8 @@ async function main() {
       order: 2, 
       type: StepType.EXAMPLE, 
       contentJson: JSON.stringify({
-        text: "🔍 Спробуй змінити: нижче наведено приклад об'єкта. Спробуй зчитати інше поле, наприклад колір або вік.",
-        code: "const cat = {\n  name: \"Барсік\",\n  age: 3,\n  color: \"рудий\"\n};\nconsole.log(cat.color);"
+        text: "Зміни ключ, який читаємо зі словника. Якщо хочемо колір, пишемо cat[\"color\"].",
+        code: "cat = {\n  \"name\": \"Барсік\",\n  \"age\": 3,\n  \"color\": \"рудий\"\n}\nprint(cat[\"color\"])"
       }), 
       published: true 
     }
@@ -337,7 +435,7 @@ async function main() {
     where: { id: 's_obj_3' },
     update: {
       contentJson: JSON.stringify({
-        question: "Що виведе console.log(cat.color) для створеного вище об'єкта cat?",
+        question: "Що виведе print(cat[\"color\"]) для словника cat?",
         options: ["cat", "color", "рудий", "помилка"],
         answer: "рудий"
       })
@@ -348,7 +446,7 @@ async function main() {
       order: 3, 
       type: StepType.CHECKPOINT, 
       contentJson: JSON.stringify({
-        question: "Що виведе console.log(cat.color) для створеного вище об'єкта cat?",
+        question: "Що виведе print(cat[\"color\"]) для словника cat?",
         options: ["cat", "color", "рудий", "помилка"],
         answer: "рудий"
       }), 
@@ -360,15 +458,17 @@ async function main() {
     where: { id: 's_obj_4' },
     update: {
       contentJson: JSON.stringify({
-        text: "Створіть об'єкт dog з полями: name (рядок), age (число), breed (рядок)."
+        text: "Створи словник dog з ключами name, age, breed. Потім виведи ім'я через dog[\"name\"]."
       }),
       exerciseJson: JSON.stringify({
-        starterCode: "// Створіть об'єкт dog з полями:\n// name, age, breed (порода)\n\nconst dog = {\n  \n};",
+        language: 'python',
+        starterCode: "# Створи словник dog з ключами:\n# name, age, breed\n\ndog = {\n  \n}\nprint(dog[\"name\"])",
         assertions: [
-          { type: 'includes', value: 'dog', message: "Об'єкт 'dog' має бути визначений" },
-          { type: 'includes', value: 'name', message: "Об'єкт 'dog' має мати поле 'name'" },
-          { type: 'includes', value: 'age', message: "Об'єкт 'dog' має мати поле 'age'" },
-          { type: 'includes', value: 'breed', message: "Об'єкт 'dog' має мати поле 'breed'" }
+          { type: 'includes', value: 'dog', message: "Словник dog має бути визначений" },
+          { type: 'includes', value: 'name', message: "Словник dog має мати ключ name" },
+          { type: 'includes', value: 'age', message: "Словник dog має мати ключ age" },
+          { type: 'includes', value: 'breed', message: "Словник dog має мати ключ breed" },
+          { type: 'includes', value: 'print', message: "Виведи одне значення через print" }
         ]
       })
     },
@@ -378,18 +478,65 @@ async function main() {
       order: 4, 
       type: StepType.PRACTICE, 
       contentJson: JSON.stringify({
-        text: "Створіть об'єкт dog з полями: name (рядок), age (число), breed (рядок)."
+        text: "Створи словник dog з ключами name, age, breed. Потім виведи ім'я через dog[\"name\"]."
       }),
       exerciseJson: JSON.stringify({
-        starterCode: "// Створіть об'єкт dog з полями:\n// name, age, breed (порода)\n\nconst dog = {\n  \n};",
+        language: 'python',
+        starterCode: "# Створи словник dog з ключами:\n# name, age, breed\n\ndog = {\n  \n}\nprint(dog[\"name\"])",
         assertions: [
-          { type: 'includes', value: 'dog', message: "Об'єкт 'dog' має бути визначений" },
-          { type: 'includes', value: 'name', message: "Об'єкт 'dog' має мати поле 'name'" },
-          { type: 'includes', value: 'age', message: "Об'єкт 'dog' має мати поле 'age'" },
-          { type: 'includes', value: 'breed', message: "Об'єкт 'dog' має мати поле 'breed'" }
+          { type: 'includes', value: 'dog', message: "Словник dog має бути визначений" },
+          { type: 'includes', value: 'name', message: "Словник dog має мати ключ name" },
+          { type: 'includes', value: 'age', message: "Словник dog має мати ключ age" },
+          { type: 'includes', value: 'breed', message: "Словник dog має мати ключ breed" },
+          { type: 'includes', value: 'print', message: "Виведи одне значення через print" }
         ]
       }),
       published: true 
+    }
+  });
+
+  await prisma.step.upsert({
+    where: { id: 's_obj_5' },
+    update: {
+      partId: 'p_python_objects',
+      order: 5,
+      type: StepType.SKILL_GATE,
+      contentJson: JSON.stringify({
+        text: "Фінальна перевірка: створи словник student з ключами name, age, city і виведи city."
+      }),
+      exerciseJson: JSON.stringify({
+        language: 'python',
+        starterCode: "# Створи словник student\n\nstudent = {\n  \n}\nprint(student[\"city\"])",
+        assertions: [
+          { type: 'includes', value: 'student', message: "Словник student має бути створений" },
+          { type: 'includes', value: 'name', message: "Додай ключ name" },
+          { type: 'includes', value: 'age', message: "Додай ключ age" },
+          { type: 'includes', value: 'city', message: "Додай ключ city" },
+          { type: 'includes', value: 'print', message: "Виведи city через print" }
+        ]
+      }),
+      published: true
+    },
+    create: {
+      id: 's_obj_5',
+      partId: 'p_python_objects',
+      order: 5,
+      type: StepType.SKILL_GATE,
+      contentJson: JSON.stringify({
+        text: "Фінальна перевірка: створи словник student з ключами name, age, city і виведи city."
+      }),
+      exerciseJson: JSON.stringify({
+        language: 'python',
+        starterCode: "# Створи словник student\n\nstudent = {\n  \n}\nprint(student[\"city\"])",
+        assertions: [
+          { type: 'includes', value: 'student', message: "Словник student має бути створений" },
+          { type: 'includes', value: 'name', message: "Додай ключ name" },
+          { type: 'includes', value: 'age', message: "Додай ключ age" },
+          { type: 'includes', value: 'city', message: "Додай ключ city" },
+          { type: 'includes', value: 'print', message: "Виведи city через print" }
+        ]
+      }),
+      published: true
     }
   });
 
@@ -499,7 +646,7 @@ async function main() {
       id: 'sub-stuck-oleg',
       userId: 'student-oleg',
       stepId: 's_obj_3',
-      code: 'dog = { name: "Сірко" breed: "лайка" }',
+      code: 'dog = { "name": "Сірко" "breed": "лайка" }',
       result: 'SyntaxError: Unexpected identifier',
       isCorrect: false,
       attempts: 5,
@@ -527,7 +674,7 @@ async function main() {
       id: 'sub-gate-anya',
       userId: 'student-anya',
       stepId: 's_obj_1',
-      code: 'cat = { "name": "Anya" }',
+      code: 'cat = { "name": "Аня" }\nprint(cat["name"])',
       result: '',
       isCorrect: true,
       attempts: 1,
