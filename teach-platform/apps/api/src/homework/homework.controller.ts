@@ -17,6 +17,11 @@ export class HomeworkController {
     return this.homeworkService.createHomework(body);
   }
 
+  @Get("draft/:groupId")
+  createDraftForGroup(@Param("groupId") groupId: string) {
+    return this.homeworkService.createDraftForGroup(groupId);
+  }
+
   @Get("course/:courseId")
   listHomeworkForCourse(@Param("courseId") courseId: string) {
     return this.homeworkService.listHomeworkForCourse(courseId);

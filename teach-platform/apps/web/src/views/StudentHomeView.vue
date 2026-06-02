@@ -1,23 +1,93 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { useCourseStore } from '@/stores/course';
+import { api } from '@/api';
 import BaseCard from '@/components/ui/BaseCard.vue';
 import BaseButton from '@/components/ui/BaseButton.vue';
+import BaseModal from '@/components/ui/BaseModal.vue';
 import ProgressBar from '@/components/ui/ProgressBar.vue';
-import { Flame, Star, Clock, TrendingUp } from '@lucide/vue';
+import { Flame, Star, Clock, TrendingUp, BookOpen } from '@lucide/vue';
 import { useRouter } from 'vue-router';
 
 const authStore = useAuthStore();
 const courseStore = useCourseStore();
 const router = useRouter();
+const homeworkItems = ref<any[]>([]);
+const selectedHomework = ref<any | null>(null);
+const homeworkAnswers = ref<Record<string, string>>({});
+const isSubmittingHomework = ref(false);
+const homeworkMessage = ref('');
 
 onMounted(async () => {
   await courseStore.fetchStudentProgress();
+  await fetchHomework();
 });
 
 const handleCourseAction = (courseId: string) => {
   router.push(`/student/course/${courseId}`);
+};
+
+const fetchHomework = async () => {
+  if (!authStore.user) return;
+  try {
+    const response = await api.get(`/homework/student/${authStore.user.id}`);
+    homeworkItems.value = response.data;
+  } catch (error) {
+    console.error('Failed to fetch homework', error);
+  }
+};
+
+const parseTasks = (homework: any) => {
+  try {
+    return JSON.parse(homework.tasksJson || '[]');
+  } catch {
+    return [];
+  }
+};
+
+const activeHomework = computed(() => {
+  return homeworkItems.value.filter(item => !item.submissions?.length).slice(0, 3);
+});
+
+const completedHomework = computed(() => {
+  return homeworkItems.value.filter(item => item.submissions?.length).slice(0, 2);
+});
+
+const openHomework = (homework: any) => {
+  selectedHomework.value = homework;
+  homeworkMessage.value = '';
+  homeworkAnswers.value = {};
+  for (const task of parseTasks(homework)) {
+    homeworkAnswers.value[task.id] = '';
+  }
+};
+
+const submitHomework = async () => {
+  if (!selectedHomework.value || !authStore.user) return;
+  isSubmittingHomework.value = true;
+  homeworkMessage.value = '';
+
+  try {
+    const tasks = parseTasks(selectedHomework.value);
+    const answeredCount = tasks.filter((task: any) => homeworkAnswers.value[task.id]?.trim()).length;
+    const score = tasks.length > 0 ? Math.round((answeredCount / tasks.length) * 100) : 0;
+
+    await api.post(`/homework/${selectedHomework.value.id}/submit`, {
+      userId: authStore.user.id,
+      answersJson: JSON.stringify(homeworkAnswers.value),
+      score
+    });
+
+    homeworkMessage.value = 'Домашнє завдання відправлено.';
+    await fetchHomework();
+    selectedHomework.value = null;
+  } catch (error) {
+    console.error('Failed to submit homework', error);
+    homeworkMessage.value = 'Не вдалося відправити домашнє завдання.';
+  } finally {
+    isSubmittingHomework.value = false;
+  }
 };
 </script>
 
@@ -97,6 +167,51 @@ const handleCourseAction = (courseId: string) => {
       Не знайдено доступних курсів.
     </div>
 
+    <!-- Homework -->
+    <div class="mt-xl">
+      <h2 class="mb-md">📝 Домашнє завдання</h2>
+      <div v-if="homeworkMessage" class="homework-message mb-md">{{ homeworkMessage }}</div>
+
+      <div v-if="activeHomework.length > 0" class="grid-2">
+        <BaseCard
+          v-for="homework in activeHomework"
+          :key="homework.id"
+          interactive
+          statusLine="warning"
+          @click="openHomework(homework)"
+        >
+          <div class="flex-between mb-md">
+            <div class="flex items-center gap-sm">
+              <BookOpen class="text-warning" :size="22" />
+              <h3 class="m-0">{{ homework.title }}</h3>
+            </div>
+            <span class="badge badge-warning text-xs">Потрібно здати</span>
+          </div>
+
+          <p class="text-secondary text-sm mb-md">
+            {{ parseTasks(homework).length }} завдань
+            <span v-if="homework.deadline"> • до {{ new Date(homework.deadline).toLocaleDateString('uk-UA') }}</span>
+          </p>
+
+          <BaseButton block variant="primary" @click.stop="openHomework(homework)">
+            Виконати
+          </BaseButton>
+        </BaseCard>
+      </div>
+
+      <div v-else class="text-secondary text-sm p-lg card">
+        Нових домашніх завдань немає.
+      </div>
+
+      <div v-if="completedHomework.length > 0" class="completed-homework mt-md">
+        <div class="text-xs text-muted mb-sm">Вже відправлено:</div>
+        <div v-for="homework in completedHomework" :key="homework.id" class="completed-row">
+          <span>{{ homework.title }}</span>
+          <span>{{ homework.submissions[0]?.score ?? 0 }}%</span>
+        </div>
+      </div>
+    </div>
+
     <!-- Quick Diagnostics Action -->
     <div class="mt-xl mb-xl">
       <h2 class="mb-md">⚡ Швидкі дії</h2>
@@ -141,6 +256,44 @@ const handleCourseAction = (courseId: string) => {
       </div>
     </div>
   </div>
+
+  <BaseModal
+    :isOpen="!!selectedHomework"
+    :title="selectedHomework?.title"
+    maxWidth="760px"
+    @close="selectedHomework = null"
+  >
+    <div v-if="selectedHomework" class="homework-modal">
+      <div
+        v-for="(task, index) in parseTasks(selectedHomework)"
+        :key="task.id"
+        class="homework-task"
+      >
+        <div class="task-title">
+          <span class="task-number">{{ index + 1 }}</span>
+          <div>
+            <h4>{{ task.title }}</h4>
+            <div class="text-xs text-muted">{{ task.type }} • {{ task.layer || 'task' }}</div>
+          </div>
+        </div>
+        <p class="text-secondary text-sm">{{ task.prompt }}</p>
+        <pre v-if="task.code" class="task-code">{{ task.code }}</pre>
+        <textarea
+          v-model="homeworkAnswers[task.id]"
+          class="answer-box"
+          rows="3"
+          placeholder="Напиши відповідь або код..."
+        ></textarea>
+      </div>
+    </div>
+
+    <template #footer>
+      <BaseButton variant="ghost" @click="selectedHomework = null">Скасувати</BaseButton>
+      <BaseButton variant="primary" :isLoading="isSubmittingHomework" @click="submitHomework">
+        Відправити
+      </BaseButton>
+    </template>
+  </BaseModal>
 </template>
 
 
@@ -211,6 +364,95 @@ const handleCourseAction = (courseId: string) => {
 .badge-card:hover {
   border-color: var(--border-hover);
   transform: translateY(-2px);
+}
+
+.homework-message {
+  padding: 0.75rem 1rem;
+  background: var(--accent-dim);
+  color: var(--accent-bright);
+  border: 1px solid rgba(129, 140, 248, 0.25);
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+}
+
+.completed-homework {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.75rem;
+  background: var(--bg-card);
+}
+
+.completed-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.completed-row:last-child {
+  border-bottom: none;
+}
+
+.homework-task {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  margin-bottom: 1rem;
+  background: rgba(6, 9, 15, 0.28);
+}
+
+.task-title {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  margin-bottom: 0.75rem;
+}
+
+.task-title h4 {
+  margin: 0 0 0.15rem;
+}
+
+.task-number {
+  display: inline-flex;
+  width: 1.6rem;
+  height: 1.6rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--accent-dim);
+  color: var(--accent-bright);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.task-code {
+  white-space: pre-wrap;
+  padding: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--text-bright);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+
+.answer-box {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(6, 9, 15, 0.42);
+  color: var(--text);
+  padding: 0.65rem;
+  resize: vertical;
+  outline: none;
+}
+
+.answer-box:focus {
+  border-color: var(--accent);
 }
 
 </style>

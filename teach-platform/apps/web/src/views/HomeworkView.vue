@@ -1,322 +1,345 @@
 <script setup lang="ts">
-import BaseButton from '@/components/ui/BaseButton.vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { api } from '@/api';
+import BaseButton from '@/components/ui/BaseButton.vue';
 import { ArrowLeft, Edit3, Trash2, RefreshCw } from '@lucide/vue';
 
-import { ref } from 'vue';
-import { api } from '@/api';
+interface HomeworkTask {
+  id: string;
+  layer?: string;
+  type: string;
+  title: string;
+  prompt: string;
+  code?: string;
+  answer: string;
+  studentId?: string;
+  studentName?: string;
+  avatarInitials?: string;
+  concept?: string;
+  reason?: string;
+}
 
 const router = useRouter();
-
-const generatedTask = ref<any>(null);
-const isGenerating = ref(false);
-
+const groupId = ref('g_python_a');
+const draft = ref<any>(null);
+const groupTasks = ref<HomeworkTask[]>([]);
+const individualTasks = ref<HomeworkTask[]>([]);
+const deadlineDate = ref('');
+const deadlineTime = ref('18:00');
+const isLoading = ref(false);
 const isPublishing = ref(false);
 const message = ref('');
+const error = ref('');
 
-const generateIndividualTask = async () => {
-  isGenerating.value = true;
+const allTasks = computed(() => [...groupTasks.value, ...individualTasks.value]);
+
+const publishSummary = computed(() => {
+  return `${groupTasks.value.length} групових завдань + ${individualTasks.value.length} індивідуальних`;
+});
+
+const lessonLabel = computed(() => {
+  if (!draft.value) return 'Завантаження...';
+  const courseLabel = `${draft.value.group.courseIcon} ${draft.value.group.courseTitle}`;
+  if (draft.value.group.name.includes(draft.value.group.courseTitle)) {
+    return draft.value.group.name;
+  }
+  return `${courseLabel} — ${draft.value.group.name}`;
+});
+
+const loadDraft = async () => {
+  isLoading.value = true;
+  message.value = '';
+  error.value = '';
+
   try {
-    const res = await api.post('/prompts/generate-homework', {
-      weakConcepts: ['синтаксис об\'єкта'],
-      currentTopic: 'Створення об\'єктів'
-    });
-    generatedTask.value = res.data;
-  } catch (error) {
-    console.error('Failed to generate task', error);
+    const response = await api.get(`/homework/draft/${groupId.value}`);
+    draft.value = response.data;
+    groupTasks.value = response.data.draft.groupTasks;
+    individualTasks.value = response.data.draft.individualTasks;
+
+    const deadline = new Date(response.data.draft.deadline);
+    deadlineDate.value = deadline.toISOString().slice(0, 10);
+    deadlineTime.value = deadline.toTimeString().slice(0, 5);
+  } catch (loadError) {
+    console.error(loadError);
+    error.value = 'Не вдалося завантажити чернетку домашнього завдання.';
   } finally {
-    isGenerating.value = false;
+    isLoading.value = false;
   }
 };
 
+const removeTask = (taskId: string) => {
+  groupTasks.value = groupTasks.value.filter(task => task.id !== taskId);
+  individualTasks.value = individualTasks.value.filter(task => task.id !== taskId);
+};
+
+const duplicateTask = (task: HomeworkTask) => {
+  const copy = {
+    ...task,
+    id: `${task.id}-copy-${Date.now()}`,
+    title: `${task.title} — варіант`
+  };
+
+  if (task.studentId) {
+    individualTasks.value.push(copy);
+  } else {
+    groupTasks.value.push(copy);
+  }
+};
+
+const addGroupTask = () => {
+  groupTasks.value.push({
+    id: `group-custom-${Date.now()}`,
+    layer: 'custom',
+    type: 'short_answer',
+    title: 'Нове завдання',
+    prompt: 'Опиши завдання для учнів.',
+    code: '',
+    answer: 'Очікувана відповідь'
+  });
+};
+
+const regenerateDraft = async () => {
+  await loadDraft();
+  message.value = 'Чернетку оновлено з даних останнього уроку.';
+};
+
 const publishHomework = async () => {
+  if (!draft.value) return;
+
   isPublishing.value = true;
   message.value = '';
+  error.value = '';
+
   try {
-    const tasks = [
-      {
-        id: '1',
-        title: 'Передбач значення',
-        type: 'predict_output',
-        code: `const user = {\n  name: "Діма",\n  age: 15,\n  city: "Київ"\n};\nconsole.log(user.city);`,
-        answer: 'Київ'
-      },
-      {
-        id: '2',
-        title: 'Знайди помилку',
-        type: 'fix_bug',
-        code: `const cat = {\n  name: "Мурка"\n  age: 4\n};`,
-        answer: 'Пропущена кома'
-      }
-    ];
-
-    if (generatedTask.value) {
-      tasks.push({
-        id: '3',
-        title: 'Індивідуальне: Петро',
-        type: 'individual_practice',
-        code: generatedTask.value.starterCode,
-        answer: generatedTask.value.taskDescription
-      });
-    }
-
+    const deadline = new Date(`${deadlineDate.value}T${deadlineTime.value || '18:00'}:00`);
     await api.post('/homework', {
-      title: "Домашнє завдання: Об'єкти",
-      courseId: "c_python",
-      deadline: "2025-05-30T18:00:00.000Z",
-      tasksJson: JSON.stringify(tasks)
+      title: draft.value.draft.title,
+      courseId: draft.value.group.courseId,
+      deadline: deadline.toISOString(),
+      tasksJson: JSON.stringify(allTasks.value)
     });
 
-    message.value = 'Домашнє завдання опубліковано успішно! 📤';
-    setTimeout(() => message.value = '', 4000);
-  } catch (error) {
-    console.error('Failed to publish homework', error);
+    message.value = 'Домашнє завдання опубліковано.';
+  } catch (publishError) {
+    console.error(publishError);
+    error.value = 'Не вдалося опублікувати домашнє завдання.';
   } finally {
     isPublishing.value = false;
   }
 };
+
+onMounted(loadDraft);
 </script>
 
 <template>
-  <div class="container-wide mt-xl pb-xl" style="padding-bottom: 80px;">
+  <div class="container-wide mt-xl pb-xl">
     <div class="mb-sm flex items-center gap-md">
       <BaseButton variant="ghost" size="sm" @click="router.push('/teacher')">
         <ArrowLeft :size="16" /> Назад
       </BaseButton>
     </div>
-    
-    <h1 class="mb-sm">📝 Генерація домашнього завдання</h1>
-    <p class="text-secondary mb-xl">Урок: Python — Група А — 28 травня 2025</p>
 
-    <!-- Success Message Alert -->
-    <div v-if="message" class="banner banner-success mb-lg animate-slideDown" style="background: var(--success-dim); border: 1px solid var(--success); color: var(--success); padding: 0.75rem 1rem; border-radius: var(--radius-sm); font-size: 0.9rem; margin-bottom: 1.5rem;">
-      <span>{{ message }}</span>
+    <div class="page-heading">
+      <div>
+        <h1 class="mb-sm">📝 Генерація домашнього завдання</h1>
+        <p class="text-secondary">
+          Урок: {{ lessonLabel }}
+        </p>
+      </div>
+      <BaseButton variant="secondary" :isLoading="isLoading" @click="regenerateDraft">
+        <RefreshCw :size="14" /> Оновити з уроку
+      </BaseButton>
     </div>
 
-    <div class="hw-layout">
+    <div v-if="message" class="banner banner-success mb-lg">{{ message }}</div>
+    <div v-if="error" class="banner banner-error mb-lg">{{ error }}</div>
 
-      <!-- LEFT: Lesson context -->
-      <div class="lesson-context">
+    <div v-if="draft" class="hw-layout">
+      <aside class="lesson-context">
         <h3 class="mb-md">📋 Дані уроку</h3>
 
         <div class="context-item">
           <span class="context-label">Тема:</span>
-          <span class="context-value">Об'єкти</span>
+          <span class="context-value">{{ draft.lesson.topic }}</span>
+        </div>
+        <div class="context-item">
+          <span class="context-label">Частина:</span>
+          <span class="context-value">{{ draft.lesson.partTitle }}</span>
         </div>
         <div class="context-item">
           <span class="context-label">Пройшли:</span>
-          <span class="context-value">створення об'єкта, читання полів, зміна полів</span>
+          <span class="context-value">{{ draft.lesson.covered.join(', ') }}</span>
         </div>
         <div class="context-item">
           <span class="context-label">Не дійшли:</span>
-          <span class="context-value">методи, масив об'єктів</span>
+          <span class="context-value">{{ draft.lesson.notCovered.join(', ') }}</span>
         </div>
         <div class="context-item">
           <span class="context-label">Тривалість:</span>
-          <span class="context-value">90 хвилин</span>
+          <span class="context-value">{{ draft.lesson.durationMinutes }} хвилин</span>
         </div>
         <div class="context-item">
           <span class="context-label">Учнів:</span>
-          <span class="context-value">8 (всі присутні)</span>
+          <span class="context-value">{{ draft.lesson.studentsCount }} / активні {{ draft.lesson.activeCount }}</span>
         </div>
         <div class="context-item">
           <span class="context-label">Прохідність:</span>
-          <span class="context-value">65%</span>
+          <span class="context-value">{{ draft.lesson.passRate }}%</span>
         </div>
 
         <div class="mt-md">
           <h4 class="text-sm font-semibold text-muted mb-sm">📊 Типові помилки</h4>
-          <div class="flex-col gap-xs">
-            <div class="badge badge-error text-xs">3 учні: пропущена кома</div>
-            <div class="badge badge-error text-xs">2 учні: undefined variable</div>
-            <div class="badge badge-warning text-xs">1 учень: функція не викликана</div>
+          <div v-if="draft.lesson.errorPatterns.length > 0" class="flex-col gap-xs">
+            <div v-for="pattern in draft.lesson.errorPatterns" :key="pattern.label" class="badge badge-error text-xs">
+              {{ pattern.count }} учн.: {{ pattern.label }}
+            </div>
           </div>
+          <div v-else class="text-xs text-muted">Повторюваних помилок не знайдено.</div>
         </div>
 
         <div class="struggling-list mt-md">
           <h4 class="text-sm font-semibold text-muted mb-sm">⚠️ Потребують уваги</h4>
-          <div class="struggling-item">
-            <div class="avatar avatar-sm flex-shrink-0" style="background:linear-gradient(135deg,#f87171,#ef4444);">ПК</div>
-            <span class="text-sm">Петро</span>
-            <span class="struggling-concept">синтаксис об'єкта</span>
+          <div v-if="draft.lesson.strugglingStudents.length > 0">
+            <div v-for="student in draft.lesson.strugglingStudents" :key="student.id" class="struggling-item">
+              <div class="avatar avatar-sm flex-shrink-0">{{ student.avatarInitials || student.name.slice(0, 2) }}</div>
+              <span class="text-sm">{{ student.name }}</span>
+              <span class="struggling-concept">{{ student.concept }}</span>
+            </div>
           </div>
-          <div class="struggling-item">
-            <div class="avatar avatar-sm flex-shrink-0" style="background:linear-gradient(135deg,#fbbf24,#f59e0b);">ОС</div>
-            <span class="text-sm">Оля</span>
-            <span class="struggling-concept">виклик функцій</span>
-          </div>
-          <div class="struggling-item">
-            <div class="avatar avatar-sm flex-shrink-0" style="background:linear-gradient(135deg,#64748b,#475569);">ОП</div>
-            <span class="text-sm">Олег</span>
-            <span class="struggling-concept">undefined змінна</span>
-          </div>
+          <div v-else class="text-xs text-muted">Немає окремих repair-завдань.</div>
         </div>
+      </aside>
 
-        <div class="mt-lg">
-          <h4 class="text-sm font-semibold text-muted mb-sm">🤖 Prompt / Модель</h4>
-          <div class="prompt-selector">
-            <span>P-07</span>
-            <select class="prompt-select">
-              <option>v2 — Gemini 2.5 Flash</option>
-              <option>v1 — Gemini 2.0 Flash</option>
-              <option>v2 — Gemini 2.5 Pro</option>
-            </select>
-          </div>
-          <a href="#" class="text-xs text-accent mt-sm block">Редагувати prompt →</a>
-        </div>
-      </div>
-
-      <!-- RIGHT: Homework tasks -->
-      <div>
-
-        <!-- GROUP HOMEWORK -->
-        <div class="hw-section">
+      <main>
+        <section class="hw-section">
           <div class="hw-section-header">
             <div>
               <h2 class="text-xl">📋 Групове завдання</h2>
-              <p class="text-sm text-muted">Для всіх учнів • ~15 хвилин</p>
+              <p class="text-sm text-muted">Для всіх учнів • редагується перед публікацією</p>
             </div>
             <div class="flex gap-sm">
-              <BaseButton variant="secondary" size="sm"><RefreshCw :size="14" /> Перегенерувати все</BaseButton>
-              <BaseButton variant="ghost" size="sm">+ Додати завдання</BaseButton>
+              <BaseButton variant="secondary" size="sm" @click="regenerateDraft">
+                <RefreshCw :size="14" /> Перегенерувати все
+              </BaseButton>
+              <BaseButton variant="ghost" size="sm" @click="addGroupTask">+ Додати завдання</BaseButton>
             </div>
           </div>
 
-          <!-- Task 1 -->
-          <div class="hw-task">
+          <article v-for="(task, index) in groupTasks" :key="task.id" class="hw-task">
             <div class="hw-task-header">
               <div class="flex items-start">
-                <span class="hw-task-number">1</span>
+                <span class="hw-task-number">{{ index + 1 }}</span>
                 <div class="hw-task-title">
-                  <h4 class="mb-xs">Передбач значення</h4>
+                  <input v-model="task.title" class="inline-input title-input">
                   <div class="task-meta flex gap-sm text-xs">
-                    <span class="badge badge-accent text-xs">Layer A</span>
-                    <span class="badge text-xs" style="border: 1px solid var(--border)">predict_output</span>
-                    <span class="text-muted">~2 хв</span>
+                    <span class="badge badge-accent text-xs">{{ task.layer || 'task' }}</span>
+                    <span class="badge text-xs">{{ task.type }}</span>
                   </div>
                 </div>
               </div>
               <div class="hw-task-actions flex gap-xs">
-                <button class="btn-icon btn-ghost"><Edit3 :size="14"/></button>
-                <button class="btn-icon btn-ghost"><RefreshCw :size="14"/></button>
-                <button class="btn-icon btn-ghost"><Trash2 :size="14"/></button>
+                <button class="btn-icon btn-ghost" type="button" title="Редагувати"><Edit3 :size="14"/></button>
+                <button class="btn-icon btn-ghost" type="button" title="Дублювати" @click="duplicateTask(task)"><RefreshCw :size="14"/></button>
+                <button class="btn-icon btn-ghost" type="button" title="Видалити" @click="removeTask(task.id)"><Trash2 :size="14"/></button>
               </div>
             </div>
-            <div class="hw-task-content text-sm text-secondary">
-              <p>Що виведе цей код?</p>
-              <div class="code-block p-sm bg-primary rounded-sm mt-sm font-mono text-xs text-bright">
-const user = {
-  name: "Діма",
-  age: 15,
-  city: "Київ"
-};
-console.log(user.city);
-              </div>
-            </div>
-            <details class="hw-task-answer mt-sm p-sm bg-success-dim rounded-sm">
-              <summary class="text-success text-sm font-bold cursor-pointer">📝 Очікувана відповідь</summary>
-              <p class="text-xs text-secondary mt-xs">Виведе "Київ" — бо user.city читає значення поля city з об'єкта user.</p>
-            </details>
-          </div>
 
-          <!-- Task 2 -->
-          <div class="hw-task mt-md">
-            <div class="hw-task-header">
-              <div class="flex items-start">
-                <span class="hw-task-number">2</span>
-                <div class="hw-task-title">
-                  <h4 class="mb-xs">Знайди помилку</h4>
-                  <div class="task-meta flex gap-sm text-xs">
-                    <span class="badge badge-accent text-xs">Layer A</span>
-                    <span class="badge text-xs" style="border: 1px solid var(--border)">fix_bug</span>
-                    <span class="text-muted">~2 хв</span>
-                  </div>
-                </div>
-              </div>
-              <div class="hw-task-actions flex gap-xs">
-                <button class="btn-icon btn-ghost"><Edit3 :size="14"/></button>
-                <button class="btn-icon btn-ghost"><RefreshCw :size="14"/></button>
-                <button class="btn-icon btn-ghost"><Trash2 :size="14"/></button>
-              </div>
-            </div>
-            <div class="hw-task-content text-sm text-secondary">
-              <p>Цей код має помилку. Знайди і виправ:</p>
-              <div class="code-block p-sm bg-primary rounded-sm mt-sm font-mono text-xs text-bright">
-const cat = {
-  name: "Мурка"
-  age: 4
-};
-              </div>
-            </div>
-            <details class="hw-task-answer mt-sm p-sm bg-success-dim rounded-sm">
-              <summary class="text-success text-sm font-bold cursor-pointer">📝 Очікувана відповідь</summary>
-              <p class="text-xs text-secondary mt-xs">Пропущена кома після "Мурка". Правильно: <code>name: "Мурка",</code></p>
+            <textarea v-model="task.prompt" class="inline-input prompt-input" rows="2"></textarea>
+            <textarea v-model="task.code" class="inline-input code-input" rows="5" spellcheck="false"></textarea>
+
+            <details class="hw-task-answer">
+              <summary>📝 Очікувана відповідь</summary>
+              <textarea v-model="task.answer" class="inline-input answer-input" rows="2"></textarea>
             </details>
-          </div>
-          
-          <div class="deadline-row mt-lg p-md bg-card border border-border rounded-md flex items-center gap-md">
+          </article>
+
+          <div class="deadline-row">
             <span class="text-sm font-bold">📅 Дедлайн:</span>
-            <input type="date" value="2025-05-30" class="input-base text-sm" style="max-width: 150px;">
-            <input type="time" value="18:00" class="input-base text-sm" style="max-width: 100px;">
+            <input v-model="deadlineDate" type="date" class="input-base text-sm">
+            <input v-model="deadlineTime" type="time" class="input-base text-sm">
           </div>
-        </div>
+        </section>
 
-        <!-- INDIVIDUAL HOMEWORK -->
-        <div class="hw-section mt-lg">
+        <section class="hw-section">
           <div class="hw-section-header">
             <div>
               <h2 class="text-xl">🔧 Індивідуальне завдання</h2>
-              <p class="text-sm text-muted">Додаткова практика для учнів з проблемами</p>
+              <p class="text-sm text-muted">Repair-практика для учнів з проблемами</p>
             </div>
           </div>
 
-          <!-- Петро -->
-          <div class="individual-student border border-border rounded-md p-md mb-md bg-black bg-opacity-20">
+          <article v-for="task in individualTasks" :key="task.id" class="individual-student">
             <div class="flex-between mb-sm">
               <div class="flex items-center gap-sm">
-                <div class="avatar avatar-sm text-xs font-bold" style="background:linear-gradient(135deg,#f87171,#ef4444);">ПК</div>
+                <div class="avatar avatar-sm text-xs font-bold">{{ task.avatarInitials || task.studentName?.slice(0, 2) }}</div>
                 <div>
-                  <span class="font-bold text-sm">Петро</span>
-                  <span class="badge badge-error text-xs ml-sm">синтаксис об'єкта</span>
+                  <input v-model="task.title" class="inline-input title-input">
+                  <span class="badge badge-error text-xs">{{ task.concept }}</span>
                 </div>
               </div>
-              <div class="flex gap-sm">
-                <BaseButton variant="primary" size="sm" :isLoading="isGenerating" @click="generateIndividualTask">
-                  🤖 Згенерувати
-                </BaseButton>
-                <BaseButton variant="ghost" size="sm">Пропустити</BaseButton>
-              </div>
+              <button class="btn-icon btn-ghost" type="button" @click="removeTask(task.id)">
+                <Trash2 :size="14"/>
+              </button>
             </div>
-            <p class="text-xs text-muted">5 спроб на кроці "Створення об'єкта" • помилка: пропущена кома • Skill Gate: 2/4</p>
-            
-            <div v-if="generatedTask" class="mt-md pt-md border-t border-border">
-              <h4 class="text-sm font-bold mb-xs">Згенероване завдання:</h4>
-              <p class="text-sm text-secondary">{{ generatedTask.taskDescription }}</p>
-              <div class="code-block p-sm bg-primary rounded-sm mt-sm font-mono text-xs text-bright">
-{{ generatedTask.starterCode }}
-              </div>
-            </div>
-          </div>
-        </div>
 
-      </div>
+            <p class="text-xs text-muted mb-sm">{{ task.reason }}</p>
+            <textarea v-model="task.prompt" class="inline-input prompt-input" rows="2"></textarea>
+            <textarea v-model="task.code" class="inline-input code-input" rows="4" spellcheck="false"></textarea>
+          </article>
+
+          <div v-if="individualTasks.length === 0" class="empty-state">Індивідуальних завдань немає.</div>
+        </section>
+      </main>
     </div>
 
+    <div v-else class="empty-state mt-xl">Завантаження чернетки...</div>
   </div>
 
-  <!-- PUBLISH BAR -->
-  <div class="publish-bar fixed bottom-0 left-0 right-0 bg-secondary bg-opacity-90 backdrop-blur border-t border-border p-md z-50 flex-between">
+  <div class="publish-bar">
     <div class="text-sm text-secondary">
-      2 групових завдань + 1 індивідуальне • Дедлайн: 30.05, 18:00
+      {{ publishSummary }} • Дедлайн: {{ deadlineDate || 'не задано' }}, {{ deadlineTime }}
     </div>
     <div class="flex gap-sm">
-      <BaseButton variant="ghost">Зберегти чернетку</BaseButton>
+      <BaseButton variant="ghost" @click="loadDraft">Скинути зміни</BaseButton>
       <BaseButton variant="primary" :isLoading="isPublishing" @click="publishHomework">📤 Опублікувати</BaseButton>
     </div>
   </div>
 </template>
 
 <style scoped>
+.pb-xl {
+  padding-bottom: 90px;
+}
+
+.page-heading,
+.hw-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.banner {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+}
+
+.banner-success {
+  background: var(--success-dim);
+  border: 1px solid var(--success);
+  color: var(--success);
+}
+
+.banner-error {
+  background: var(--error-dim);
+  border: 1px solid var(--error);
+  color: var(--error);
+}
+
 .hw-layout {
   display: grid;
   grid-template-columns: 320px 1fr;
@@ -324,14 +347,18 @@ const cat = {
   align-items: start;
 }
 
-.lesson-context {
+.lesson-context,
+.hw-section {
   background: var(--bg-card);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
+}
+
+.lesson-context {
   position: sticky;
-  top: calc(80px + 1.5rem);
+  top: calc(var(--topbar-height) + 1.5rem);
 }
 
 .context-item {
@@ -341,9 +368,20 @@ const cat = {
   border-bottom: 1px solid var(--border);
   font-size: 0.85rem;
 }
-.context-item:last-child { border-bottom: none; }
-.context-label { color: var(--text-muted); min-width: 90px; flex-shrink: 0; }
-.context-value { color: var(--text-bright); }
+
+.context-item:last-child {
+  border-bottom: none;
+}
+
+.context-label {
+  color: var(--text-muted);
+  min-width: 90px;
+  flex-shrink: 0;
+}
+
+.context-value {
+  color: var(--text-bright);
+}
 
 .struggling-item {
   display: flex;
@@ -352,6 +390,7 @@ const cat = {
   padding: 0.5rem 0;
   font-size: 0.85rem;
 }
+
 .struggling-concept {
   font-size: 0.75rem;
   color: var(--error);
@@ -360,49 +399,24 @@ const cat = {
   border-radius: var(--radius-full);
 }
 
-.prompt-selector {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  background: var(--accent-dim);
-  border: 1px solid rgba(129, 140, 248, 0.2);
-  border-radius: var(--radius-sm);
-  font-size: 0.8rem;
-  color: var(--accent-bright);
-}
-.prompt-select {
-  background: transparent;
-  border: none;
-  color: var(--accent-bright);
-  font-size: 0.8rem;
-  outline: none;
-}
-
 .hw-section {
-  background: var(--bg-card);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 1.5rem;
+  margin-bottom: 1.5rem;
 }
 
-.hw-section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.25rem;
-}
-
-.hw-task {
+.hw-task,
+.individual-student {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 1.25rem;
+  margin-bottom: 1rem;
   background: rgba(6, 9, 15, 0.3);
-  transition: all var(--transition);
 }
-.hw-task:hover {
-  border-color: var(--border-hover);
+
+.hw-task-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 0.75rem;
 }
 
 .hw-task-number {
@@ -424,19 +438,107 @@ const cat = {
   margin-left: 0.75rem;
 }
 
-.input-base {
-  background: var(--bg-primary);
+.task-meta {
+  margin-top: 0.35rem;
+}
+
+.inline-input {
+  width: 100%;
+  color: var(--text);
+  background: rgba(6, 9, 15, 0.35);
   border: 1px solid var(--border);
-  color: var(--text-bright);
-  padding: 0.3rem 0.6rem;
   border-radius: var(--radius-sm);
+  padding: 0.55rem 0.65rem;
   outline: none;
 }
 
-@media (max-width: 900px) {
+.inline-input:focus {
+  border-color: var(--accent);
+}
+
+.title-input {
+  font-weight: 800;
+  color: var(--text-bright);
+}
+
+.prompt-input {
+  margin-bottom: 0.65rem;
+  resize: vertical;
+}
+
+.code-input {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.answer-input {
+  margin-top: 0.55rem;
+  resize: vertical;
+}
+
+.hw-task-answer {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--success-dim);
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  color: var(--success);
+}
+
+.hw-task-answer summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.deadline-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  background: rgba(6, 9, 15, 0.25);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.empty-state {
+  color: var(--text-muted);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  text-align: center;
+}
+
+.publish-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: rgba(6, 9, 15, 0.95);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--border);
+  padding: 0.75rem 1.5rem;
+  z-index: 50;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+@media (max-width: 920px) {
   .hw-layout {
     grid-template-columns: 1fr;
   }
-  .lesson-context { position: static; }
+
+  .lesson-context {
+    position: static;
+  }
+
+  .publish-bar,
+  .page-heading,
+  .hw-section-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 </style>
