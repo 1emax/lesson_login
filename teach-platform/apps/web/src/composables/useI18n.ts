@@ -34,6 +34,10 @@ type TranslationKey =
   | "learning.next"
   | "learning.previous"
   | "learning.skillGate"
+  | "learning.finishPart"
+  | "learning.partCompletedTitle"
+  | "learning.partCompletedBody"
+  | "learning.backToCourse"
   | "teacher.dashboard"
   | "teacher.groups"
   | "teacher.startLesson"
@@ -122,6 +126,10 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
     "learning.next": "Наступний крок",
     "learning.previous": "Попередній крок",
     "learning.skillGate": "Перевірка навичок",
+    "learning.finishPart": "Завершити частину",
+    "learning.partCompletedTitle": "Частину завершено",
+    "learning.partCompletedBody": "Прогрес збережено. Якщо всі кроки частини виконані, наступна частина курсу вже розблокована.",
+    "learning.backToCourse": "До курсу",
     "teacher.dashboard": "Панель вчителя",
     "teacher.groups": "Мої групи",
     "teacher.startLesson": "Почати урок",
@@ -209,6 +217,10 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
     "learning.next": "Следующий шаг",
     "learning.previous": "Предыдущий шаг",
     "learning.skillGate": "Проверка навыков",
+    "learning.finishPart": "Завершить часть",
+    "learning.partCompletedTitle": "Часть завершена",
+    "learning.partCompletedBody": "Прогресс сохранен. Если все шаги части выполнены, следующая часть курса уже разблокирована.",
+    "learning.backToCourse": "К курсу",
     "teacher.dashboard": "Панель учителя",
     "teacher.groups": "Мои группы",
     "teacher.startLesson": "Начать урок",

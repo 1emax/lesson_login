@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { SandboxLanguage, SandboxService } from "../sandbox/sandbox.service";
-import { StepType } from "@prisma/client";
+import { ProgressStatus, StepType } from "@prisma/client";
 
 interface SubmitStepInput {
   userId: string;
@@ -84,7 +84,21 @@ export class CoursesService {
     return progressMap;
   }
 
-  async updateProgress(userId: string, partId: string, status: any) {
+  async updateProgress(userId: string, partId: string, status: ProgressStatus) {
+    if (!Object.values(ProgressStatus).includes(status)) {
+      throw new BadRequestException(`Unsupported progress status: ${status}`);
+    }
+
+    const existing = await this.prisma.partProgress.findUnique({
+      where: {
+        userId_partId: { userId, partId }
+      }
+    });
+
+    if (existing?.status === ProgressStatus.COMPLETED && status === ProgressStatus.IN_PROGRESS) {
+      return existing;
+    }
+
     return this.prisma.partProgress.upsert({
       where: {
         userId_partId: { userId, partId }
@@ -232,12 +246,24 @@ export class CoursesService {
 
     const nextPart = await this.findNextPart(part);
     if (nextPart) {
-      await this.prisma.partProgress.upsert({
-        where: { userId_partId: { userId, partId: nextPart.id } },
-        update: { status: 'NOT_STARTED' },
-        create: { userId, partId: nextPart.id, status: 'NOT_STARTED' }
-      });
+      await this.unlockNextPart(userId, nextPart.id);
     }
+  }
+
+  private async unlockNextPart(userId: string, partId: string) {
+    const existing = await this.prisma.partProgress.findUnique({
+      where: { userId_partId: { userId, partId } }
+    });
+
+    if (existing?.status === ProgressStatus.COMPLETED || existing?.status === ProgressStatus.IN_PROGRESS) {
+      return existing;
+    }
+
+    return this.prisma.partProgress.upsert({
+      where: { userId_partId: { userId, partId } },
+      update: { status: ProgressStatus.NOT_STARTED },
+      create: { userId, partId, status: ProgressStatus.NOT_STARTED }
+    });
   }
 
   private async findNextPart(part: any) {

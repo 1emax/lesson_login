@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router';
 import { useWatchStore } from '@/stores/watch';
 import { useLessonStore } from '@/stores/lesson';
 import { useAuthStore } from '@/stores/auth';
+import { useI18n } from '@/composables/useI18n';
 import { api } from '@/api';
 import { socket } from '@/socket';
 import BaseButton from '@/components/ui/BaseButton.vue';
@@ -18,6 +19,7 @@ const route = useRoute();
 const watchStore = useWatchStore();
 const lessonStore = useLessonStore();
 const authStore = useAuthStore();
+const { t } = useI18n();
 const currentRole = computed(() => authStore.user?.role?.toString().toUpperCase());
 
 const partData = ref<any>(null);
@@ -34,7 +36,10 @@ const progressPct = computed(() => {
 const codeInput = ref(`// Loading...`);
 const consoleOutput = ref<string>('');
 const isSubmitting = ref(false);
+const isPersistingProgress = ref(false);
 const isCompleted = ref(false);
+const isCompletionModalOpen = ref(false);
+const persistedStepIds = new Set<string>();
 
 const isAiLoading = ref(false);
 const aiHint = ref<string | null>(null);
@@ -61,6 +66,11 @@ const activeLanguage = computed<SandboxLanguage>(() => {
 
 const courseId = computed(() => {
   return partData.value?.theme?.courseId || (String(route.params.partId || '').includes('_web_') ? 'c_web' : 'c_python');
+});
+
+const isLastStep = computed(() => {
+  if (!partData.value?.steps?.length) return false;
+  return currentStepIndex.value === partData.value.steps.length - 1;
 });
 
 const parseStepContent = (step: any) => {
@@ -96,6 +106,19 @@ const isAutoCompletedStep = (step: any) => {
   return step.type === 'EXPLANATION' || step.type === 'EXAMPLE';
 };
 
+const markPartInProgress = async (partId: string) => {
+  if (currentRole.value !== 'STUDENT' || !authStore.user) return;
+
+  try {
+    await api.post(`/courses/progress/${partId}`, {
+      userId: authStore.user.id,
+      status: 'IN_PROGRESS'
+    });
+  } catch (error) {
+    console.error('Failed to mark part in progress', error);
+  }
+};
+
 onMounted(async () => {
   window.addEventListener('mousemove', handleMouseMove);
   const partId = route.params.partId as string || 'p_python_objects';
@@ -128,6 +151,7 @@ onMounted(async () => {
     const partId = route.params.partId || 'p_python_objects';
     const res = await api.get(`/courses/parts/${partId}`);
     partData.value = res.data;
+    await markPartInProgress(String(partId));
     const firstStep = res.data.steps?.[currentStepIndex.value];
     if (firstStep) {
       isCompleted.value = isAutoCompletedStep(firstStep);
@@ -163,7 +187,6 @@ const runCode = async () => {
 
 const submitCode = async () => {
   isSubmitting.value = true;
-  attempts.value++;
   try {
     if (authStore.user && currentStep.value) {
       const submitRes = await api.post(`/courses/${partData.value.id}/steps/${currentStep.value.id}/submit`, {
@@ -174,6 +197,11 @@ const submitCode = async () => {
 
       consoleOutput.value = `> submit \n${submitRes.data.result || ''}\n${submitRes.data.feedback || ''}`;
       isCompleted.value = Boolean(submitRes.data.isCorrect);
+      if (submitRes.data.isCorrect) {
+        persistedStepIds.add(currentStep.value.id);
+      } else {
+        attempts.value++;
+      }
     }
   } catch (e: any) {
     consoleOutput.value = `> error \n${e.message}`;
@@ -260,11 +288,51 @@ const selectOption = (opt: string) => {
     consoleOutput.value = `> checkpoint \nВідповідь "${opt}" є ПРАВИЛЬНОЮ!\n✅ Відмінно! Натисніть "Наступний крок", щоб продовжити.`;
   } else {
     isCompleted.value = false;
+    attempts.value++;
     consoleOutput.value = `> checkpoint \nВідповідь "${opt}" є НЕПРАВИЛЬНОЮ!\n❌ Спробуй ще.`;
   }
 };
 
-const nextStep = () => {
+const persistCurrentStepCompletion = async () => {
+  if (!authStore.user || !currentStep.value || !partData.value || !isCompleted.value) return false;
+  if (persistedStepIds.has(currentStep.value.id)) return true;
+
+  isPersistingProgress.value = true;
+  try {
+    const payload: Record<string, unknown> = {
+      userId: authStore.user.id
+    };
+
+    if (currentStep.value.type === 'CHECKPOINT') {
+      payload.selectedAnswer = selectedOption.value;
+    } else {
+      payload.code = codeInput.value;
+      payload.language = activeLanguage.value;
+      payload.isCorrect = true;
+      payload.result = consoleOutput.value || 'Крок виконано.';
+    }
+
+    const response = await api.post(`/courses/${partData.value.id}/steps/${currentStep.value.id}/submit`, payload);
+    if (!response.data.isCorrect) {
+      isCompleted.value = false;
+      consoleOutput.value = `> progress \n${response.data.feedback || 'Потрібно завершити крок перед переходом далі.'}`;
+      return false;
+    }
+
+    persistedStepIds.add(currentStep.value.id);
+    return true;
+  } catch (error: any) {
+    consoleOutput.value = `> progress error \n${error.message || 'Не вдалося зберегти прогрес.'}`;
+    return false;
+  } finally {
+    isPersistingProgress.value = false;
+  }
+};
+
+const nextStep = async () => {
+  const saved = await persistCurrentStepCompletion();
+  if (!saved) return;
+
   if (currentStepIndex.value < partData.value.steps.length - 1) {
     currentStepIndex.value++;
     attempts.value = 1;
@@ -272,8 +340,12 @@ const nextStep = () => {
     isCompleted.value = false;
     consoleOutput.value = '';
   } else {
-    router.push(`/student/course/${courseId.value}`);
+    isCompletionModalOpen.value = true;
   }
+};
+
+const returnToCourse = () => {
+  router.push(`/student/course/${courseId.value}`);
 };
 
 const handleMouseMove = (e: MouseEvent) => {
@@ -500,8 +572,8 @@ onUnmounted(() => {
         <BaseButton v-if="!isCompleted" variant="primary" :isLoading="isSubmitting" @click="submitCode">
           Відправити
         </BaseButton>
-        <BaseButton v-if="isCompleted" variant="success" @click="nextStep">
-          Наступний крок <ArrowRight :size="16" />
+        <BaseButton v-if="isCompleted" variant="success" :isLoading="isPersistingProgress" @click="nextStep">
+          {{ isLastStep ? t('learning.finishPart') : t('learning.next') }} <ArrowRight :size="16" />
         </BaseButton>
       </div>
     </footer>
@@ -543,6 +615,22 @@ onUnmounted(() => {
         <BaseButton variant="ghost" @click="isHelpModalOpen = false">Скасувати</BaseButton>
         <BaseButton variant="primary" :isLoading="isSubmittingHelp" @click="submitHelpRequest">
           Відправити запит
+        </BaseButton>
+      </template>
+    </BaseModal>
+
+    <BaseModal
+      :isOpen="isCompletionModalOpen"
+      :title="t('learning.partCompletedTitle')"
+      @close="returnToCourse"
+    >
+      <p class="text-secondary mb-md">
+        {{ t('learning.partCompletedBody') }}
+      </p>
+
+      <template #footer>
+        <BaseButton variant="primary" @click="returnToCourse">
+          {{ t('learning.backToCourse') }}
         </BaseButton>
       </template>
     </BaseModal>

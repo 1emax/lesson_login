@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Post, Body, Patch } from "@nestjs/common";
 import { CoursesService } from "./courses.service";
 import { SandboxLanguage } from "../sandbox/sandbox.service";
-import { StepType } from "@prisma/client";
+import { ProgressStatus, StepType } from "@prisma/client";
 
 @Controller("courses")
 export class CoursesController {
@@ -31,7 +31,7 @@ export class CoursesController {
   updateProgress(
     @Param("partId") partId: string, 
     @Body("userId") userId: string,
-    @Body("status") status: any
+    @Body("status") status: ProgressStatus
   ) {
     return this.coursesService.updateProgress(userId, partId, status);
   }
