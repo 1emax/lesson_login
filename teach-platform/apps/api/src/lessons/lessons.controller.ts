@@ -20,6 +20,11 @@ export class LessonsController {
     return this.lessonsService.endLesson(sessionId);
   }
 
+  @Get(":sessionId/summary")
+  getLessonSummary(@Param("sessionId") sessionId: string) {
+    return this.lessonsService.getLessonSummary(sessionId);
+  }
+
   @Post("presence")
   updatePresence(
     @Body() body: { sessionId: string; userId: string; state: string; codeSnapshot?: string }

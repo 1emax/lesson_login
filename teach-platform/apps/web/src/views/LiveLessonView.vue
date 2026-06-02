@@ -9,6 +9,41 @@ import BaseButton from '@/components/ui/BaseButton.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import { Eye } from '@lucide/vue';
 
+interface LessonSummary {
+  id: string;
+  active: boolean;
+  durationMinutes: number;
+  group: {
+    id: string;
+    name: string;
+    courseId: string | null;
+    courseTitle: string;
+    courseIcon: string;
+  } | null;
+  lesson: {
+    topic: string;
+    partTitle: string;
+    studentsCount: number;
+    activeCount: number;
+    passRate: number;
+  };
+  stateCounts: {
+    active: number;
+    stuck: number;
+    idle: number;
+    help: number;
+  };
+  errorPatterns: Array<{ label: string; count: number }>;
+  strugglingStudents: Array<{
+    id: string;
+    name: string;
+    avatarInitials?: string | null;
+    concept: string;
+    reason: string;
+  }>;
+  recommendations: string[];
+}
+
 const lessonStore = useLessonStore();
 const router = useRouter();
 const route = useRoute();
@@ -17,6 +52,11 @@ const openRequests = ref<any[]>([]);
 const teacherReplies = ref<Record<string, string>>({});
 const isRepairModalOpen = ref(false);
 const selectedRepairSkill = ref('');
+const isSummaryModalOpen = ref(false);
+const isLoadingSummary = ref(false);
+const isEndingLesson = ref(false);
+const summaryError = ref('');
+const lessonSummary = ref<LessonSummary | null>(null);
 const groupId = computed(() => String(route.params.groupId || 'g_python_a'));
 const lessonTitle = computed(() => {
   if (lessonStore.currentGroupName) {
@@ -48,6 +88,51 @@ const submitAnswer = async (requestId: string, studentId: string) => {
   } catch (error) {
     console.error('Failed to submit answer', error);
   }
+};
+
+const loadLessonSummary = async () => {
+  if (!lessonStore.currentSessionId) return;
+  isLoadingSummary.value = true;
+  summaryError.value = '';
+
+  try {
+    const response = await api.get(`/lessons/${lessonStore.currentSessionId}/summary`);
+    lessonSummary.value = response.data;
+  } catch (error) {
+    console.error('Failed to load lesson summary', error);
+    summaryError.value = 'Не вдалося зібрати підсумок уроку.';
+  } finally {
+    isLoadingSummary.value = false;
+  }
+};
+
+const openLessonSummary = async () => {
+  isSummaryModalOpen.value = true;
+  await loadLessonSummary();
+};
+
+const finishLesson = async () => {
+  if (!lessonStore.currentSessionId) return;
+  isEndingLesson.value = true;
+  summaryError.value = '';
+
+  try {
+    const response = await api.post(`/lessons/end/${lessonStore.currentSessionId}`);
+    lessonSummary.value = response.data;
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+  } catch (error) {
+    console.error('Failed to end lesson', error);
+    summaryError.value = 'Не вдалося завершити урок. Спробуйте ще раз.';
+  } finally {
+    isEndingLesson.value = false;
+  }
+};
+
+const goToHomeworkDraft = () => {
+  router.push({ path: '/teacher/homework', query: { groupId: groupId.value } });
 };
 
 const students = computed(() => {
@@ -155,7 +240,7 @@ onUnmounted(() => {
     <!-- Topbar Command Center Header -->
     <header class="learning-header lesson-topbar">
       <div class="flex items-center gap-md">
-        <BaseButton variant="ghost" size="sm" @click="router.push('/teacher')">
+        <BaseButton variant="ghost" size="sm" @click="openLessonSummary">
           ← Завершити
         </BaseButton>
         <span class="text-secondary font-medium">{{ lessonTitle }}</span>
@@ -171,7 +256,7 @@ onUnmounted(() => {
         <BaseButton variant="secondary" size="sm" class="btn-warning-custom" @click="isRepairModalOpen = true">
           ⚡ Ремонтний раунд
         </BaseButton>
-        <BaseButton variant="ghost" size="sm">
+        <BaseButton variant="ghost" size="sm" :isLoading="isLoadingSummary" @click="openLessonSummary">
           📊 Підсумок
         </BaseButton>
       </div>
@@ -380,6 +465,112 @@ onUnmounted(() => {
         </BaseButton>
       </template>
     </BaseModal>
+
+    <BaseModal
+      :isOpen="isSummaryModalOpen"
+      title="📊 Підсумок уроку"
+      maxWidth="760px"
+      @close="isSummaryModalOpen = false"
+    >
+      <div v-if="summaryError" class="banner banner-error mb-md">{{ summaryError }}</div>
+
+      <div v-if="lessonSummary" class="summary-modal">
+        <div class="summary-hero">
+          <div>
+            <div class="text-xs text-muted mb-xs">{{ lessonSummary.group?.courseIcon || '📚' }} {{ lessonSummary.group?.courseTitle || 'Курс' }}</div>
+            <h3 class="text-xl text-bright">{{ lessonSummary.group?.name || lessonTitle }}</h3>
+            <p class="text-secondary text-sm mt-xs">{{ lessonSummary.lesson.topic }} • {{ lessonSummary.lesson.partTitle }}</p>
+          </div>
+          <div class="summary-status" :class="{ 'summary-status--closed': !lessonSummary.active }">
+            {{ lessonSummary.active ? 'Урок йде' : 'Завершено' }}
+          </div>
+        </div>
+
+        <div class="summary-stats">
+          <div class="summary-stat">
+            <span class="summary-stat-value">{{ lessonSummary.durationMinutes }}</span>
+            <span class="summary-stat-label">хвилин</span>
+          </div>
+          <div class="summary-stat">
+            <span class="summary-stat-value">{{ lessonSummary.lesson.studentsCount }}</span>
+            <span class="summary-stat-label">учнів</span>
+          </div>
+          <div class="summary-stat">
+            <span class="summary-stat-value">{{ lessonSummary.lesson.passRate }}%</span>
+            <span class="summary-stat-label">прохідність</span>
+          </div>
+          <div class="summary-stat">
+            <span class="summary-stat-value">{{ lessonSummary.stateCounts.help + lessonSummary.stateCounts.stuck }}</span>
+            <span class="summary-stat-label">потребують уваги</span>
+          </div>
+        </div>
+
+        <div class="summary-grid">
+          <section>
+            <h4 class="summary-section-title">Стан групи</h4>
+            <div class="summary-state-list">
+              <div class="quick-stat quick-stat--active">🟢 {{ lessonSummary.stateCounts.active }} активних</div>
+              <div class="quick-stat quick-stat--stuck">🔴 {{ lessonSummary.stateCounts.stuck }} застрягли</div>
+              <div class="quick-stat quick-stat--idle">⚪ {{ lessonSummary.stateCounts.idle }} неактивних</div>
+              <div class="quick-stat quick-stat--help">🆘 {{ lessonSummary.stateCounts.help }} запит допомоги</div>
+            </div>
+          </section>
+
+          <section>
+            <h4 class="summary-section-title">Типові помилки</h4>
+            <div v-if="lessonSummary.errorPatterns.length > 0" class="summary-list">
+              <div v-for="pattern in lessonSummary.errorPatterns" :key="pattern.label" class="summary-row">
+                <span class="error-pattern-count">{{ pattern.count }}</span>
+                <span>{{ pattern.label }}</span>
+              </div>
+            </div>
+            <div v-else class="text-sm text-muted">Повторюваних помилок не знайдено.</div>
+          </section>
+        </div>
+
+        <section class="mt-lg">
+          <h4 class="summary-section-title">Учні для repair-практики</h4>
+          <div v-if="lessonSummary.strugglingStudents.length > 0" class="summary-student-list">
+            <div v-for="student in lessonSummary.strugglingStudents" :key="student.id" class="summary-student">
+              <div class="avatar avatar-sm">{{ student.avatarInitials || student.name.slice(0, 2) }}</div>
+              <div>
+                <div class="text-sm font-semibold text-bright">{{ student.name }}</div>
+                <div class="text-xs text-muted">{{ student.concept }} • {{ student.reason }}</div>
+              </div>
+            </div>
+          </div>
+          <div v-else class="text-sm text-muted">Окремий repair зараз не потрібен.</div>
+        </section>
+
+        <section class="mt-lg">
+          <h4 class="summary-section-title">Що зробити далі</h4>
+          <div class="summary-list">
+            <div v-for="item in lessonSummary.recommendations" :key="item" class="summary-recommendation">
+              {{ item }}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div v-else-if="isLoadingSummary" class="empty-live-state">
+        Збираємо дані уроку...
+      </div>
+
+      <template #footer>
+        <BaseButton variant="ghost" @click="isSummaryModalOpen = false">Закрити</BaseButton>
+        <BaseButton
+          v-if="lessonSummary?.active"
+          variant="warning"
+          :isLoading="isEndingLesson"
+          @click="finishLesson"
+        >
+          Завершити урок
+        </BaseButton>
+        <BaseButton variant="primary" @click="goToHomeworkDraft">
+          📝 Домашнє завдання
+        </BaseButton>
+      </template>
+    </BaseModal>
   </div>
 </template>
 
@@ -580,9 +771,129 @@ onUnmounted(() => {
   font-weight: 600;
 }
 
+.banner {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+}
+
+.banner-error {
+  background: var(--error-dim);
+  border: 1px solid var(--error);
+  color: var(--error);
+}
+
+.summary-modal {
+  color: var(--text);
+}
+
+.summary-hero {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: rgba(6, 9, 15, 0.35);
+}
+
+.summary-status {
+  align-self: flex-start;
+  white-space: nowrap;
+  color: var(--success);
+  background: var(--success-dim);
+  border: 1px solid rgba(34, 197, 94, 0.25);
+  border-radius: var(--radius-full);
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.summary-status--closed {
+  color: var(--text-secondary);
+  background: rgba(148, 163, 184, 0.08);
+  border-color: var(--border);
+}
+
+.summary-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.summary-stat {
+  padding: 0.85rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.summary-stat-value {
+  display: block;
+  color: var(--text-bright);
+  font-size: 1.35rem;
+  font-weight: 900;
+}
+
+.summary-stat-label {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.summary-section-title {
+  color: var(--text-bright);
+  font-size: 0.9rem;
+  font-weight: 800;
+  margin-bottom: 0.65rem;
+}
+
+.summary-state-list,
+.summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.summary-row,
+.summary-recommendation,
+.summary-student {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: rgba(6, 9, 15, 0.25);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.summary-student-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+
 @media (max-width: 900px) {
   .lesson-layout-grid {
     grid-template-columns: 1fr;
+  }
+
+  .summary-grid,
+  .summary-student-list {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-stats {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 </style>

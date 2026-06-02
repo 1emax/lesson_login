@@ -89,7 +89,7 @@ watch(() => props.isOpen, (newVal) => {
 }
 
 .modal-dialog {
-  background: var(--bg-card-solid);
+  background: var(--bg-card-solid, #0b1020);
   border: 1px solid var(--border-hover);
   border-radius: var(--radius-xl);
   color: var(--text);

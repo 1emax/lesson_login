@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/api';
 import BaseButton from '@/components/ui/BaseButton.vue';
 import { ArrowLeft, Edit3, Trash2, RefreshCw } from '@lucide/vue';
@@ -21,7 +21,8 @@ interface HomeworkTask {
 }
 
 const router = useRouter();
-const groupId = ref('g_python_a');
+const route = useRoute();
+const groupId = ref(String(route.query.groupId || 'g_python_a'));
 const draft = ref<any>(null);
 const groupTasks = ref<HomeworkTask[]>([]);
 const individualTasks = ref<HomeworkTask[]>([]);
