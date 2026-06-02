@@ -60,6 +60,11 @@ type TranslationKey =
   | "teacher.banner.unlock"
   | "teacher.banner.approve"
   | "teacher.banner.view"
+  | "teacher.unlock.title"
+  | "teacher.unlock.empty"
+  | "teacher.unlock.approve"
+  | "teacher.unlock.reject"
+  | "teacher.unlock.requested"
   | "teacher.groups.new"
   | "teacher.groups.createTitle"
   | "teacher.groups.placeholderName"
@@ -152,6 +157,11 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
     "teacher.banner.unlock": "запит на розблокування",
     "teacher.banner.approve": "нових учні очікують підтвердження",
     "teacher.banner.view": "Переглянути",
+    "teacher.unlock.title": "Запити на розблокування",
+    "teacher.unlock.empty": "Немає запитів на розблокування.",
+    "teacher.unlock.approve": "Розблокувати",
+    "teacher.unlock.reject": "Відхилити",
+    "teacher.unlock.requested": "просить доступ до",
     "teacher.groups.new": "Нова група",
     "teacher.groups.createTitle": "Створити нову групу",
     "teacher.groups.placeholderName": "Наприклад: Python — Група В",
@@ -243,6 +253,11 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
     "teacher.banner.unlock": "запрос на разблокировку",
     "teacher.banner.approve": "новых учеников ожидают подтверждения",
     "teacher.banner.view": "Просмотреть",
+    "teacher.unlock.title": "Запросы на разблокировку",
+    "teacher.unlock.empty": "Нет запросов на разблокировку.",
+    "teacher.unlock.approve": "Разблокировать",
+    "teacher.unlock.reject": "Отклонить",
+    "teacher.unlock.requested": "просит доступ к",
     "teacher.groups.new": "Новая группа",
     "teacher.groups.createTitle": "Создать новую группу",
     "teacher.groups.placeholderName": "Например: Python — Группа В",

@@ -8,9 +8,28 @@ export interface Group {
   members: any[];
 }
 
+export interface UnlockRequest {
+  id: string;
+  userId: string;
+  partId: string;
+  status: string;
+  createdAt: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    avatarInitials?: string | null;
+  };
+  part: {
+    id: string;
+    title: string;
+  };
+}
+
 export const useTeacherStore = defineStore('teacher', () => {
   const groups = ref<Group[]>([]);
   const pendingStudents = ref<any[]>([]);
+  const unlockRequests = ref<UnlockRequest[]>([]);
   const dashboardData = ref<any>(null);
   const notifications = ref<any[]>([]);
   const courses = ref<any[]>([]);
@@ -31,6 +50,15 @@ export const useTeacherStore = defineStore('teacher', () => {
       pendingStudents.value = res.data;
     } catch (e) {
       console.error('Failed to fetch pending students', e);
+    }
+  };
+
+  const fetchUnlockRequests = async () => {
+    try {
+      const res = await api.get('/progress/pending');
+      unlockRequests.value = res.data;
+    } catch (e) {
+      console.error('Failed to fetch unlock requests', e);
     }
   };
 
@@ -88,21 +116,44 @@ export const useTeacherStore = defineStore('teacher', () => {
     }
   };
 
+  const approveUnlockRequest = async (requestId: string) => {
+    try {
+      await api.post(`/progress/approve/${requestId}`);
+      unlockRequests.value = unlockRequests.value.filter(request => request.id !== requestId);
+    } catch (e) {
+      console.error('Failed to approve unlock request', e);
+      throw e;
+    }
+  };
+
+  const rejectUnlockRequest = async (requestId: string) => {
+    try {
+      await api.post(`/progress/reject/${requestId}`);
+      unlockRequests.value = unlockRequests.value.filter(request => request.id !== requestId);
+    } catch (e) {
+      console.error('Failed to reject unlock request', e);
+      throw e;
+    }
+  };
+
   return {
     groups,
     pendingStudents,
+    unlockRequests,
     dashboardData,
     notifications,
     courses,
     students,
     fetchGroups,
     fetchPendingStudents,
+    fetchUnlockRequests,
     fetchDashboardData,
     fetchNotifications,
     fetchCourses,
     fetchStudents,
     createCourse,
-    createGroup
+    createGroup,
+    approveUnlockRequest,
+    rejectUnlockRequest
   };
 });
-

@@ -13,7 +13,10 @@ const router = useRouter();
 const { t } = useI18n();
 
 onMounted(async () => {
-  await teacherStore.fetchDashboardData();
+  await Promise.all([
+    teacherStore.fetchDashboardData(),
+    teacherStore.fetchUnlockRequests()
+  ]);
 });
 
 const defaultLiveLessonGroupId = 'g_python_a';
@@ -36,6 +39,7 @@ const newGroupName = ref('');
 const selectedCourseId = ref('');
 const selectedStudentIds = ref<string[]>([]);
 const isSubmittingGroup = ref(false);
+const processingUnlockId = ref('');
 
 const openCreateGroupModal = async () => {
   await Promise.all([
@@ -89,15 +93,15 @@ const handleCreateCourse = async () => {
 
 const hasPendingAlerts = computed(() => {
   const banner = teacherStore.dashboardData?.banner;
-  return banner && (banner.pendingUnlocks > 0 || banner.unapprovedStudents > 0);
+  return banner && (teacherStore.unlockRequests.length > 0 || banner.unapprovedStudents > 0);
 });
 
 const bannerText = computed(() => {
   const banner = teacherStore.dashboardData?.banner;
   if (!banner) return '';
   const parts = [];
-  if (banner.pendingUnlocks > 0) {
-    parts.push(`${banner.pendingUnlocks} ${t('teacher.banner.unlock')}`);
+  if (teacherStore.unlockRequests.length > 0) {
+    parts.push(`${teacherStore.unlockRequests.length} ${t('teacher.banner.unlock')}`);
   }
   if (banner.unapprovedStudents > 0) {
     parts.push(`${banner.unapprovedStudents} ${t('teacher.banner.approve')}`);
@@ -109,6 +113,38 @@ const scrollToActivity = () => {
   const el = document.querySelector('.activity-panel');
   if (el) {
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+};
+
+const refreshTeacherSignals = async () => {
+  await Promise.all([
+    teacherStore.fetchDashboardData(),
+    teacherStore.fetchUnlockRequests(),
+    teacherStore.fetchNotifications()
+  ]);
+};
+
+const approveUnlock = async (requestId: string) => {
+  processingUnlockId.value = requestId;
+  try {
+    await teacherStore.approveUnlockRequest(requestId);
+    await refreshTeacherSignals();
+  } catch (error) {
+    console.error('Failed to approve unlock request', error);
+  } finally {
+    processingUnlockId.value = '';
+  }
+};
+
+const rejectUnlock = async (requestId: string) => {
+  processingUnlockId.value = requestId;
+  try {
+    await teacherStore.rejectUnlockRequest(requestId);
+    await refreshTeacherSignals();
+  } catch (error) {
+    console.error('Failed to reject unlock request', error);
+  } finally {
+    processingUnlockId.value = '';
   }
 };
 </script>
@@ -127,6 +163,51 @@ const scrollToActivity = () => {
       <router-link to="/teacher/users" class="font-semibold" style="color: var(--warning); margin-left: 0.5rem;">{{ t('teacher.banner.view') }} →</router-link>
       <button class="banner-dismiss" @click="showApprovalBanner = false">✕</button>
     </div>
+
+    <section v-if="teacherStore.unlockRequests.length > 0" class="unlock-panel mb-xl animate-slideUp">
+      <div class="section-header">
+        <h2 class="section-title">🔓 {{ t('teacher.unlock.title') }}</h2>
+        <span class="badge badge-warning">{{ teacherStore.unlockRequests.length }}</span>
+      </div>
+
+      <div class="unlock-list">
+        <article v-for="request in teacherStore.unlockRequests" :key="request.id" class="unlock-card">
+          <div class="unlock-student">
+            <div class="avatar avatar-sm">
+              {{ request.user.avatarInitials || request.user.name.slice(0, 2).toUpperCase() }}
+            </div>
+            <div>
+              <div class="font-semibold text-bright">{{ request.user.name }}</div>
+              <div class="text-xs text-muted">{{ new Date(request.createdAt).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }) }}</div>
+            </div>
+          </div>
+
+          <div class="unlock-target">
+            <span class="text-secondary">{{ t('teacher.unlock.requested') }}</span>
+            <strong>{{ request.part.title }}</strong>
+          </div>
+
+          <div class="unlock-actions">
+            <BaseButton
+              variant="ghost"
+              size="sm"
+              :isLoading="processingUnlockId === request.id"
+              @click="rejectUnlock(request.id)"
+            >
+              {{ t('teacher.unlock.reject') }}
+            </BaseButton>
+            <BaseButton
+              variant="primary"
+              size="sm"
+              :isLoading="processingUnlockId === request.id"
+              @click="approveUnlock(request.id)"
+            >
+              {{ t('teacher.unlock.approve') }}
+            </BaseButton>
+          </div>
+        </article>
+      </div>
+    </section>
 
     <!-- Stats -->
     <div v-if="teacherStore.dashboardData" class="grid-4 mb-xl">
@@ -407,6 +488,53 @@ const scrollToActivity = () => {
   box-shadow: var(--shadow-lg);
 }
 
+.unlock-panel {
+  background: var(--bg-card);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+}
+
+.unlock-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.unlock-card {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(180px, 1.2fr) auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: rgba(6, 9, 15, 0.28);
+}
+
+.unlock-student,
+.unlock-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.unlock-target {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+
+.unlock-target strong {
+  color: var(--text-bright);
+}
+
+.unlock-actions {
+  justify-content: flex-end;
+}
+
 .group-card-header {
   display: flex;
   justify-content: space-between;
@@ -600,6 +728,13 @@ const scrollToActivity = () => {
   .dashboard-layout { grid-template-columns: 1fr; }
   .activity-panel { position: static; }
   .quick-actions { grid-template-columns: repeat(2, 1fr); }
+  .unlock-card {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+  .unlock-actions {
+    justify-content: flex-start;
+  }
 }
 @media (max-width: 480px) {
   .quick-actions { grid-template-columns: 1fr 1fr; }
