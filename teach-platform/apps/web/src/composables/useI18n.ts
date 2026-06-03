@@ -95,7 +95,25 @@ type TranslationKey =
   | "teacher.modal.create"
   | "teacher.notif.title"
   | "teacher.notif.empty"
-  | "teacher.activity.empty";
+  | "teacher.activity.empty"
+  | "teacher.users.title"
+  | "teacher.users.subtitle"
+  | "teacher.users.pendingTitle"
+  | "teacher.users.activeTitle"
+  | "teacher.users.groupsTitle"
+  | "teacher.users.approve"
+  | "teacher.users.approvedMessage"
+  | "teacher.users.pendingEmptyTitle"
+  | "teacher.users.pendingEmptyBody"
+  | "teacher.users.loading"
+  | "teacher.users.noGroup"
+  | "teacher.users.groupCount"
+  | "teacher.users.openLesson"
+  | "teacher.users.openCourse"
+  | "teacher.users.registered"
+  | "teacher.users.members"
+  | "teacher.users.course"
+  | "teacher.users.noGroups";
 
 const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
   uk: {
@@ -192,7 +210,25 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
     "teacher.modal.create": "Створити",
     "teacher.notif.title": "Сповіщення",
     "teacher.notif.empty": "Немає нових сповіщень",
-    "teacher.activity.empty": "Поки що немає активності"
+    "teacher.activity.empty": "Поки що немає активності",
+    "teacher.users.title": "Учні та групи",
+    "teacher.users.subtitle": "Підтвердження реєстрацій, активні учні та склад груп",
+    "teacher.users.pendingTitle": "Очікують підтвердження",
+    "teacher.users.activeTitle": "Активні учні",
+    "teacher.users.groupsTitle": "Групи",
+    "teacher.users.approve": "Активувати",
+    "teacher.users.approvedMessage": "Студент активований успішно.",
+    "teacher.users.pendingEmptyTitle": "Нових реєстрацій немає",
+    "teacher.users.pendingEmptyBody": "Коли учень зареєструється, його картка з'явиться тут.",
+    "teacher.users.loading": "Завантаження учнів...",
+    "teacher.users.noGroup": "Без групи",
+    "teacher.users.groupCount": "груп",
+    "teacher.users.openLesson": "Урок",
+    "teacher.users.openCourse": "Курс",
+    "teacher.users.registered": "Реєстрація",
+    "teacher.users.members": "учнів",
+    "teacher.users.course": "Курс",
+    "teacher.users.noGroups": "Активних груп поки що немає."
   },
   ru: {
     "app.name": "SkillForge",
@@ -288,7 +324,25 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
     "teacher.modal.create": "Создать",
     "teacher.notif.title": "Уведомления",
     "teacher.notif.empty": "Нет новых уведомлений",
-    "teacher.activity.empty": "Пока нет активности"
+    "teacher.activity.empty": "Пока нет активности",
+    "teacher.users.title": "Ученики и группы",
+    "teacher.users.subtitle": "Подтверждение регистраций, активные ученики и состав групп",
+    "teacher.users.pendingTitle": "Ожидают подтверждения",
+    "teacher.users.activeTitle": "Активные ученики",
+    "teacher.users.groupsTitle": "Группы",
+    "teacher.users.approve": "Активировать",
+    "teacher.users.approvedMessage": "Студент активирован успешно.",
+    "teacher.users.pendingEmptyTitle": "Новых регистраций нет",
+    "teacher.users.pendingEmptyBody": "Когда ученик зарегистрируется, его карточка появится здесь.",
+    "teacher.users.loading": "Загрузка учеников...",
+    "teacher.users.noGroup": "Без группы",
+    "teacher.users.groupCount": "групп",
+    "teacher.users.openLesson": "Урок",
+    "teacher.users.openCourse": "Курс",
+    "teacher.users.registered": "Регистрация",
+    "teacher.users.members": "учеников",
+    "teacher.users.course": "Курс",
+    "teacher.users.noGroups": "Активных групп пока нет."
   }
 };
 

@@ -5,7 +5,32 @@ import { api } from '../api';
 export interface Group {
   id: string;
   name: string;
-  members: any[];
+  courseId?: string | null;
+  course?: {
+    id: string;
+    title: string;
+    icon?: string | null;
+  } | null;
+  members: Array<{
+    id?: string;
+    userId?: string;
+    user: {
+      id: string;
+      name: string;
+      email: string;
+      avatarInitials?: string | null;
+    };
+  }>;
+}
+
+export interface TeacherStudent {
+  id: string;
+  name: string;
+  email: string;
+  avatarInitials?: string | null;
+  approved: boolean;
+  status?: string | null;
+  createdAt?: string;
 }
 
 export interface UnlockRequest {
@@ -28,12 +53,12 @@ export interface UnlockRequest {
 
 export const useTeacherStore = defineStore('teacher', () => {
   const groups = ref<Group[]>([]);
-  const pendingStudents = ref<any[]>([]);
+  const pendingStudents = ref<TeacherStudent[]>([]);
   const unlockRequests = ref<UnlockRequest[]>([]);
   const dashboardData = ref<any>(null);
   const notifications = ref<any[]>([]);
   const courses = ref<any[]>([]);
-  const students = ref<any[]>([]);
+  const students = ref<TeacherStudent[]>([]);
 
   const fetchGroups = async () => {
     try {
