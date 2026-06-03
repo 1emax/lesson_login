@@ -3,21 +3,25 @@ import { CoursesService } from "./courses.service";
 import { SandboxLanguage } from "../sandbox/sandbox.service";
 import { ProgressStatus, StepType } from "@prisma/client";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { TeacherGuard } from "../auth/teacher.guard";
 
 @Controller("courses")
 export class CoursesController {
   constructor(private readonly coursesService: CoursesService) {}
 
+  @UseGuards(JwtAuthGuard)
   @Get()
   listCourses() {
     return this.coursesService.listCourses();
   }
 
+  @UseGuards(JwtAuthGuard)
   @Get("parts/:partId")
   getPart(@Param("partId") partId: string) {
     return this.coursesService.getPart(partId);
   }
 
+  @UseGuards(JwtAuthGuard)
   @Get(":courseId")
   getCourse(@Param("courseId") courseId: string) {
     return this.coursesService.getCourse(courseId);
@@ -73,11 +77,13 @@ export class CoursesController {
     });
   }
 
+  @UseGuards(JwtAuthGuard, TeacherGuard)
   @Post()
   createCourse(@Body() payload: { title: string; icon?: string; description?: string }) {
     return this.coursesService.createCourse(payload);
   }
 
+  @UseGuards(JwtAuthGuard, TeacherGuard)
   @Post(":courseId/themes")
   createTheme(
     @Param("courseId") courseId: string,
@@ -86,6 +92,7 @@ export class CoursesController {
     return this.coursesService.createTheme(courseId, payload);
   }
 
+  @UseGuards(JwtAuthGuard, TeacherGuard)
   @Post("themes/:themeId/parts")
   createPart(
     @Param("themeId") themeId: string,
@@ -94,6 +101,7 @@ export class CoursesController {
     return this.coursesService.createPart(themeId, payload);
   }
 
+  @UseGuards(JwtAuthGuard, TeacherGuard)
   @Post("parts/:partId/steps")
   createStep(
     @Param("partId") partId: string,
@@ -102,6 +110,7 @@ export class CoursesController {
     return this.coursesService.createStep(partId, payload);
   }
 
+  @UseGuards(JwtAuthGuard, TeacherGuard)
   @Patch(":courseId")
   updateCourse(
     @Param("courseId") courseId: string,
@@ -110,6 +119,7 @@ export class CoursesController {
     return this.coursesService.updateCourse(courseId, payload);
   }
 
+  @UseGuards(JwtAuthGuard, TeacherGuard)
   @Patch("parts/:partId")
   updatePart(
     @Param("partId") partId: string,
@@ -118,6 +128,7 @@ export class CoursesController {
     return this.coursesService.updatePart(partId, payload);
   }
 
+  @UseGuards(JwtAuthGuard, TeacherGuard)
   @Patch("steps/:stepId")
   updateStep(
     @Param("stepId") stepId: string,

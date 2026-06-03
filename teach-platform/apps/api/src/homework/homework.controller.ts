@@ -1,6 +1,7 @@
 import { Body, Controller, ForbiddenException, Get, Param, Post, Request, UseGuards } from "@nestjs/common";
 import { HomeworkService } from "./homework.service";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { TeacherGuard } from "../auth/teacher.guard";
 
 interface CreateHomeworkBody {
   title: string;
@@ -13,16 +14,19 @@ interface CreateHomeworkBody {
 export class HomeworkController {
   constructor(private readonly homeworkService: HomeworkService) {}
 
+  @UseGuards(JwtAuthGuard, TeacherGuard)
   @Post()
   createHomework(@Body() body: CreateHomeworkBody) {
     return this.homeworkService.createHomework(body);
   }
 
+  @UseGuards(JwtAuthGuard, TeacherGuard)
   @Get("draft/:groupId")
   createDraftForGroup(@Param("groupId") groupId: string) {
     return this.homeworkService.createDraftForGroup(groupId);
   }
 
+  @UseGuards(JwtAuthGuard, TeacherGuard)
   @Get("course/:courseId")
   listHomeworkForCourse(@Param("courseId") courseId: string) {
     return this.homeworkService.listHomeworkForCourse(courseId);
