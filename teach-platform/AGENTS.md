@@ -1,270 +1,394 @@
-# AGENTS.md — TeachPlatform
+# AGENTS.md - TeachPlatform Handoff
+
+This file is the durable context for future development dialogs. Treat the
+current worktree as authoritative, but start here before changing code.
+
+## Project Root And Scope
+
+- The project root is this directory: `teach-platform/`.
+- Do not work from the parent lesson directory as if it were the app root.
+- The parent file `../script.js` has been dirty during recent work and is
+  unrelated to TeachPlatform. Do not stage, commit, edit, or revert it unless
+  the user explicitly asks.
+- Do not open `19-teacher-dashboard-implementation-plan.md` or any `20-*`
+  document unless the user explicitly asks. They were excluded by the user.
+- `pages/` is the visual source of truth. If a design exists in `pages/`, match
+  it closely. If no design exists for a needed page, reuse the same visual
+  system and interaction style. Ask before changing/removing existing design
+  intent.
 
 ## Project Overview
 
-Teaching/learning platform for a teenager coding school. One teacher (initially) manages groups and individual students learning Python and Web (front-end) development. The platform replaces a bad existing one with better practice, progress tracking, adaptive difficulty, live lesson management, and AI-assisted content creation.
+Teaching/learning platform for a teenager coding school. One teacher (initially) manages groups and individual students learning Python and Web (front-end) development. The platform replaces an external bad one with better practice, progress tracking, adaptive difficulty, live lesson management, and AI-assisted content creation.
 
 **Primary user:** Yevhen (teacher/admin)
 **Students:** teenagers 11-16, learning coding online in groups or individually
-**Languages:** Ukrainian (default), Russian (switchable per user)
 
----
+## Product Goal
 
-## Tech Stack
+Build a finished working teaching/learning platform, not a static prototype.
+The app should support real teacher/student workflows with thoughtful
+interaction and useful UI for pages that do not yet have HTML designs.
 
-| Layer | Technology |
-|---|---|
-| Backend | NestJS (TypeScript) |
-| Frontend | Vue 3 (Composition API, TypeScript) |
-| AI Model | Gemini 3.5 Flash with structured output |
-| Database | PostgreSQL (recommended) |
-| Auth | JWT-based, no email verification |
-| Code Sandbox | Python sandbox on backend for student code execution |
-| Deployment | PWA-capable (offline reading tier) |
+Primary current use case:
 
----
+- One teacher manages coding students, groups, live lessons, homework, course
+  content, progress, help requests, and unlock requests.
+- Students learn Python and Web/JavaScript through small steps, practice,
+  checkpoints, homework, and teacher-guided repair.
+- The initial dev environment should be seeded enough to teach today: two
+  courses, groups, realistic students, progress, help requests, homework, live
+  lesson state, and AI/logging data.
 
-## Core Domain Concepts
+Default UI language is Ukrainian. Russian should be switchable where i18n is
+implemented. Course content itself can be authored per course/group and does not
+need automatic translation.
 
-Agents working on this codebase must understand these domain concepts:
+## Source Of Truth
 
-### Skill Gate
-Before a project step, the platform checks prerequisite micro-skills with 3-5 tiny tasks. If student fails → sends to **Repair Practice** (5 short targeted drills). After passing → returns to the project step. This is the platform's core differentiator.
+Read in this order for fresh context:
 
-### Difficulty Ladder (8 levels)
-1. **Recognize** — identify element in code
-2. **Predict** — predict output/value
-3. **Complete** — fill in blanks
-4. **Modify** — change one part
-5. **Repair** — fix a bug
-6. **Rebuild** — write from memory without example
-7. **Transfer** — apply concept in new context
-8. **Explain** — teach the concept to someone
+1. `idea.txt`
+2. `21-working-app-implementation-plan.md`
+3. `pages/*.html` and `pages/styles.css`
+4. Root docs `01-*` through `18-*`, only as needed
+5. Current code in `apps/api`, `apps/web`, and `e2e`
 
-### 3-Layer Task Pattern
-Each concept is practiced through:
-- **Layer A: Recognition** — choose correct answer
-- **Layer B: Small Edit** — change one part of existing code
-- **Layer C: Build From Memory** — write code without seeing example
+Important design files currently present:
 
-### Student States (during live lesson)
-`Exploring` | `Stuck` | `Blocked` | `Fast` | `Fragile success` | `Silent idle` | `Done but shallow`
+- `pages/login.html`
+- `pages/student-home.html`
+- `pages/course-view.html`
+- `pages/learning-screen.html`
+- `pages/teacher-dashboard.html`
+- `pages/live-lesson.html`
+- `pages/homework.html`
+- `pages/watch-student.html`
+- `pages/ai-analytics.html`
+- `pages/styles.css`
 
-### Student Types
-- **Passive Receiver** — reads/copies, doesn't experiment
-- **Pattern Copier** — reproduces patterns without understanding
-- **Active Tinkerer** — modifies, tests, asks questions (target state)
+Some older docs were AI-written and may contain weak or overbuilt ideas. Treat
+them critically. Prefer the app goal, current code, working plan, and `pages/`
+designs over stale speculation.
 
-### Concept Load Score
-Each lesson/part declares: new concepts, review concepts, advanced concepts. Platform warns when concept load is too high for the group level.
+## Current Stack
 
-### Project Spine
-Course organized as a meaningful project with milestones. Each milestone links to micro-skills. Students see project progress, not disconnected tasks.
+Backend:
 
-### Homework System
-Two types of homework generated by AI after each lesson:
-- **Group Homework** — 5 tasks for all students (Layers A/B/C + "explain in your words"), ~15-20 min
-- **Individual Repair Homework** — 3-5 targeted tasks for students who struggled with specific concepts, ~5-10 min
-- Teacher always reviews and approves before publishing
-- Framed positively: "Додаткова практика для впевненості" (not punishment)
+- NestJS, TypeScript
+- Prisma with PostgreSQL
+- JWT auth, no email verification
+- Socket.IO gateway for live lesson state
+- AI model - Gemini 3.5 Flash with structured output and with fallback behavior
+- Code Sandbox - Python sandbox on backend for student code execution
 
-### AI Prompt Versioning
-Every AI generation is tracked:
-- **Prompt Template** — reusable prompt with `{placeholders}` (IDs: P-01 through P-16)
-- **Prompt Version** — each edit creates new version with version number, text, model, config
-- **Generation Log** — stores exact input/output, prompt version used, model, whether teacher edited result
-- **Quality Score** — auto-calculated from student pass rate, attempts, time, help requests
-- Teacher can compare prompt versions and models via analytics charts
-- Each generated content piece stores its `generation_log_id` for traceability
+Frontend:
 
-### Lesson Locks & Unlock Requests
-- Content is progressively locked. Students must finish prerequisite parts to unlock the next part.
-- Students can request manual unlocking from the teacher (sends an "Unlock Request").
-- Teacher can manually unlock parts for a specific student or the whole group.
+- Vue 3 Composition API, TypeScript
+- Pinia
+- Vue Router
+- Axios API client
+- Socket.IO client
+- Lucide Vue icons
 
-### Live Cursor Mirroring
-- Real-time "over the shoulder" view: Teacher can watch a student's active screen via WebSocket state reconstruction (no heavy video screen share).
-- Teacher's mouse cursor and text selections are broadcast back to the student's screen in real-time, appearing as an overlay (e.g., orange cursor labeled "Teacher").
+Deployment:
 
----
+- PWA-capable (offline reading tier)
 
-## Content Model
+Testing:
 
+- Playwright smoke tests under `e2e/*.smoke.spec.ts`
+- Vitest specs in `apps/web/src/stores/*.spec.ts`
+- API unit specs for sandbox
+
+## Current Implemented State
+
+The app is already a real working skeleton with several committed slices:
+
+- Auth and route guards for teacher/student/unapproved users.
+- Seeded database with teacher, demo students, two courses, groups, progress,
+  submissions, unlock requests, help requests, homework, prompt logs, and active
+  live lesson state.
+- Student home uses real API data for courses/progress and homework.
+- Course view uses real lock states and unlock requests.
+- Learning screen loads real part/step data, runs code through sandbox, submits
+  step progress with authenticated user identity, sends help requests, and
+  emits live lesson state.
+- Teacher dashboard uses real database data for stats, groups, unlock requests,
+  heatmap, activity, and quick actions.
+- Teacher group management supports creating/editing groups and assigning
+  students/courses.
+- Teacher course editor supports creating courses/themes/parts/steps and
+  editing guided step JSON.
+- Homework workflow supports teacher draft/publish and student submission.
+- Live lesson help flow connects student help requests to teacher dashboard and
+  resolution.
+- Teacher API surfaces are protected by `TeacherGuard`.
+- Student course/content reads are protected:
+  - students only see assigned courses;
+  - students only see published steps;
+  - students cannot read locked/pending parts by direct API;
+  - students cannot submit unpublished steps by guessed ID.
+
+Recent relevant commits:
+
+- `222a7b7 Hide draft lesson content from students`
+- `06e0d66 Guard teacher API surfaces`
+- `08dc3ef Harden learning progress identity`
+- `ada08b9 Connect live lesson help flow`
+- `5b74381 Harden student homework workflow`
+- `e66fd3f Add editable group assignments`
+- `4ee63a4 Add course content creation flow`
+- `5621b1b Add guided course editor smoke`
+
+## Known Gaps And Next Good Work
+
+Do not claim the app is finished. Known unfinished or weak areas:
+
+- Progress completion integrity still needs hardening. The current
+  `/courses/progress/:partId` path has allowed client-sent progress states; the
+  correct direction is: students may mark accessible parts `IN_PROGRESS`, but
+  `COMPLETED` should only happen when all required published steps are completed
+  server-side.
+- Watch student is still lower priority and partly socket-state/mock-like. It
+  should reconstruct real student workspace state when implemented.
+- AI analytics exists but should remain lower priority than teaching loop
+  correctness. Start with real generation log tables before polished charts.
+- Diagnostics and repair rounds are not fully implemented.
+- Competitions should wait until normal lesson/homework flow is stable.
+- Some frontend strings remain hardcoded Ukrainian. Move user-facing UI toward
+  real i18n keys when touching those areas, but do not do broad churn just to
+  satisfy this globally.
+- `apps/web/src/data/mockData.ts` and `stores/app.ts` still contain legacy mock
+  data. Check whether a view actually uses them before refactoring.
+- DTO validation is not complete. Add narrowly when touching risky endpoints.
+- Python sandbox and JS exercise checking should keep improving, but avoid
+  overbuilt judge frameworks until needed.
+
+## Product And Methodology Principles
+
+- KISS, DRY, SOLID, YAGNI. The user explicitly wants a simple app without huge
+  abstractions or over-engineering.
+- Students were struggling with fundamentals like variables, functions, and
+  object creation. The platform must create faster understanding through many
+  tiny active tasks, not passive reading.
+- Avoid passive clicking. Important lesson steps should require prediction,
+  code run, checkpoint answer, or submission before moving on.
+- Use a difficulty ladder:
+  1. recognize
+  2. predict
+  3. complete
+  4. modify
+  5. repair
+  6. rebuild
+  7. transfer
+  8. explain
+- Use 3-layer task design:
+  - recognition
+  - small edit
+  - build from memory
+- Homework should be framed positively as extra practice for confidence, not
+  punishment.
+- AI may draft content, hints, explanations, homework, and summaries, but the
+  teacher must approve before publishing to students.
+- If AI configuration is missing or fails, return a usable fallback draft so
+  teaching is not blocked.
+
+## Architecture Rules
+
+- Controllers pass identity/request data; services own domain rules.
+- Keep authorization centralized through guards or service helpers. Do not add
+  ad hoc role checks all over components.
+- Never trust client-sent `userId` for student-owned writes. Use JWT identity.
+- Students must never see teacher tools, draft content, other students' private
+  data, or locked content.
+- Students only see published steps. Teachers see draft and published content.
+- Students only see courses assigned through group membership.
+- Teacher-approved publishing is required before generated content reaches
+  students.
+- Prefer small, scoped services/helpers over broad new frameworks.
+- Add abstractions only when they remove real duplication or enforce a real
+  domain invariant.
+- Do not revert user changes. Work with dirty files if relevant; ignore
+  unrelated dirty files.
+
+## UI And UX Rules
+
+- `pages/` is the visual source of truth.
+- Existing style: dark glass UI, compact cards, subtle borders, emoji-style
+  accents, topbars, split learning screen, dense teacher dashboard, restrained
+  operational layout.
+- Use the same visual system when creating pages without existing HTML design.
+- Do not turn app screens into marketing/landing pages.
+- Do not add feature-description text inside the app just to explain what the
+  app does. Build usable controls and states.
+- Use icons for actions where appropriate. Lucide Vue is available.
+- Do not put UI cards inside other cards.
+- Avoid decorative gradient blobs/orbs and one-note color themes.
+- Text must not overflow buttons/cards at mobile or desktop widths.
+- Code editors should stay dark even when light theme is active.
+- For new workflows, implement real empty/loading/error/success states.
+
+## Data Model Summary
+
+Current Prisma models include:
+
+- `User`, `Group`, `GroupMember`
+- `Course`, `Theme`, `CoursePart`, `Step`
+- `PartProgress`, `StepProgress`, `Submission`, `UnlockRequest`
+- `Homework`, `HomeworkSubmission`
+- `LessonSession`, `LessonPresence`, `HelpRequest`
+- `PromptTemplate`, `PromptVersion`, `GenerationLog`
+
+Main content hierarchy:
+
+```text
+Course
+  Theme
+    CoursePart
+      Step
 ```
-Course (e.g., "Python", "Web Front-end")
-  └─ Theme (e.g., "Variables & Data Types")
-       └─ Part (e.g., "Changing values")
-            └─ Step (explanation | example | practice | checkpoint | skill-gate | repair)
+
+Main step types:
+
+- `EXPLANATION`
+- `EXAMPLE`
+- `PRACTICE`
+- `CHECKPOINT`
+- `SKILL_GATE`
+- `REPAIR`
+- `HOMEWORK`
+
+## Important Endpoints
+
+Auth:
+
+- `POST /auth/login`
+- `POST /auth/register`
+- `GET /auth/me`
+
+Courses and learning:
+
+- `GET /courses`
+- `GET /courses/:courseId`
+- `GET /courses/parts/:partId`
+- `GET /courses/:courseId/progress/me`
+- `POST /courses/progress/:partId`
+- `POST /courses/:partId/steps/:stepId/submit`
+- Teacher-only course/theme/part/step create/update endpoints are in
+  `apps/api/src/courses/courses.controller.ts`.
+
+Teacher and students:
+
+- `GET /students/dashboard`
+- `GET /students/groups`
+- `GET /students/pending`
+- `GET /students/notifications`
+- `POST /students/approve-user/:id`
+- `POST /students/groups`
+- `PATCH /students/groups/:groupId`
+
+Progress/unlocks:
+
+- `GET /progress/pending`
+- `POST /progress/request`
+- `POST /progress/approve/:requestId`
+- `POST /progress/reject/:requestId`
+
+Live lessons/help:
+
+- `GET /lessons/live/:groupId`
+- `POST /lessons/start/:groupId`
+- `POST /lessons/end/:sessionId`
+- `GET /lessons/student-context/:partId`
+- `POST /lessons/presence`
+- `POST /help/create`
+- `POST /help/:requestId/answer`
+
+Homework:
+
+- `POST /homework`
+- `GET /homework/draft/:groupId`
+- `GET /homework/course/:courseId`
+- `GET /homework/student/me`
+- `POST /homework/:homeworkId/submit`
+
+AI/prompts:
+
+- `POST /prompts/generate-homework`
+- `POST /prompts/diagnose`
+- `GET /prompts/analytics`
+
+## Dev And Seed Notes
+
+- API env lives in `apps/api/.env`.
+- Teacher email is seeded from `TEACHER_EMAIL` or defaults to
+  `lemaxe@gmail.com`.
+- Teacher password hash is seeded from `TEACHER_PASSWORD_HASH`; test/dev
+  fallbacks are visible in seed/e2e files.
+- Demo student password fallback is `password123`.
+- Seed command:
+
+```bash
+npx prisma db seed
 ```
 
-Each Part declares:
-- New concept introduced
-- Required previous concepts
-- Concepts used but not taught here
-- Concepts intentionally excluded
+Run it from `apps/api/` unless a script already handles cwd.
 
-Each Step has a type:
-- `explanation` — text + code snippets (runnable vs. explanation labeled separately)
-- `example` — runnable code with annotations
-- `practice` — exercise with checking + hints + solution
-- `checkpoint` — "explain before continue" verification
-- `skill-gate` — prerequisite micro-check before project step
-- `repair` — targeted short drills for weak concepts
-- `homework-group` — post-lesson practice for the whole group
-- `homework-individual` — targeted repair homework for specific student
+## Verification Commands
 
----
+Use focused checks for the slice, then broader checks when touching shared
+behavior.
 
-## Architecture Principles
+Common checks from project root:
 
-1. **No over-engineering.** Simple modules, flat structures, no premature abstractions. The user explicitly requested this.
-2. **Teacher stays in control.** AI generates drafts; teacher approves/edits before publishing. Never auto-publish AI content to students.
-3. **Separate runnable from explanation code.** Every code snippet must have a type label: `runnable`, `broken-example`, `idea-sketch`, `workspace`.
-4. **Tiny tasks over big tasks.** 12 tiny tasks > 1 big 90-minute task. Platform should make tiny tasks easy to create and sequence.
-5. **Data > assumptions.** Track attempts, time-on-step, error types, help requests. Use real data for teaching decisions.
-6. **Bilingual from day one.** All user-facing strings must use i18n keys. Ukrainian default, Russian switchable.
-7. **PWA-capable.** Service worker for offline reading (Tier 1: cached content). Practice and progress sync when online.
-8. **Prompt versioning from day one.** Every AI call must log prompt_version_id, model, input, output. This enables A/B comparison of prompt versions and models.
-9. **Homework as data source.** Homework completion feeds back into student state, concept mastery, and next-lesson diagnostics.
-10. **STRICT PRODUCTION INTEGRITY & AI COMPLIANCE:**
-    *   **No Prototype Shortcuts**: The project is **NOT** a prototype. It is a live, working, production-grade application moving to deployment.
-    *   **Never Decide Acceptability**: The AI agent has **NO** authority to decide on its own what is "acceptable" or "satisfactory". The user is the sole arbiter of acceptability.
-    *   **No Code Placeholders or Hardcoding**: All code must be fully implemented, dynamically bound, properly localized, strictly typed, and completely functional. Mock bypasses or fake hardcoded UI simulations are strictly forbidden.
-    *   **Absolute Honesty**: Never claim an element is fully working, dynamic, or complete unless it is completely implemented, connected to the backend/store, and verified to function on the active screen. No false claims or hallucinated successes.
-    *   **Adherence to Guidelines**: Rules defined in this document (e.g., bilingual i18n, design systems, tech stack) are absolute. If a conflict or ambiguity arises, stop immediately and ask the user for clarification instead of making arbitrary assumptions.
-
----
-
-## File Structure (Target)
-
-```
-/
-├── apps/
-│   ├── api/                    # NestJS backend
-│   │   ├── src/
-│   │   │   ├── auth/           # JWT auth, registration, approval
-│   │   │   ├── users/          # User CRUD, roles (admin/teacher/student)
-│   │   │   ├── groups/         # Group management
-│   │   │   ├── courses/        # Course/theme/part/step CRUD
-│   │   │   ├── content/        # Content management, AI generation
-│   │   │   ├── progress/       # Student progress tracking
-│   │   │   ├── exercises/      # Exercise checking, submissions
-│   │   │   ├── lessons/        # Live lesson sessions
-│   │   │   ├── help/           # Help requests and replies
-│   │   │   ├── sandbox/        # Python code execution sandbox
-│   │   │   └── common/         # Shared guards, pipes, decorators
-│   │   └── test/
-│   └── web/                    # Vue 3 frontend
-│       ├── src/
-│       │   ├── views/          # Page-level components
-│       │   ├── components/     # Reusable UI components
-│       │   ├── composables/    # Shared logic (useAuth, useProgress, etc.)
-│       │   ├── stores/         # Pinia stores
-│       │   ├── api/            # API client functions
-│       │   ├── i18n/           # Translation files (uk, ru)
-│       │   ├── router/         # Vue Router config
-│       │   └── assets/         # Static assets, fonts
-│       └── public/
-└── teach-platform/             # Planning docs (this directory)
+```bash
+npm run typecheck --workspace apps/api
+npm run typecheck --workspace apps/web
+npm run build --workspace apps/web
+npm run smoke
 ```
 
----
+Focused smokes:
 
-## Coding Conventions
+```bash
+npx playwright test e2e/api-role-boundaries.smoke.spec.ts
+npx playwright test e2e/learning-progress.smoke.spec.ts
+npx playwright test e2e/live-help.smoke.spec.ts
+npx playwright test e2e/homework.smoke.spec.ts
+npx playwright test e2e/teacher-courses.smoke.spec.ts
+npx playwright test e2e/teacher-users.smoke.spec.ts
+```
 
-### Backend (NestJS)
-- Use NestJS modules, controllers, services pattern
-- DTOs for all request/response validation
-- Guard-based role authorization (`@Roles('teacher')`, `@Roles('student')`)
-- Consistent error responses with error codes
-- All database queries through services, never from controllers
-- Use class-validator for DTO validation
+Known smoke behavior:
 
-### Frontend (Vue 3)
-- Composition API with `<script setup>` syntax
-- Pinia for state management
-- Vue Router with route guards for role-based access
-- Component naming: PascalCase, prefix with domain (`SkillGateCheck.vue`, `LessonDashboard.vue`)
-- Use `composables/` for shared reactive logic
-- All API calls through `api/` layer, never directly from components
+- Smoke tests reseed database often and can take several minutes.
+- Recent full smoke result after commit `222a7b7`: `7 passed`.
+- Browser visual checks are allowed when servers are running. If the in-app
+  browser plugin is unavailable, Playwright fallback is acceptable; mention it.
 
-### General
-- TypeScript strict mode in both apps
-- No `any` types unless truly unavoidable (document why)
-- Meaningful variable and function names (no `x`, `temp`, `data` without context)
-- Comments: explain *why*, not *what*. Code should explain *what* by itself
-- Keep functions under 30 lines when possible
-- No deep nesting — extract early returns or helper functions
+## Git Rules
 
----
+- The user has allowed git/stage/commit in the current project history, but a
+  new dialog should still confirm if unsure.
+- Stage only files related to the current slice.
+- Do not stage parent `../script.js`.
+- Do not use destructive git commands such as `git reset --hard` or
+  `git checkout --` unless explicitly requested.
+- Commit after tests pass when the user has allowed commits.
 
-## Design System
+## Quality Bar
 
-- **Theme:** Dark mode primary with full Light mode support (toggleable via `data-theme="light"` on `<html>`). Even in light mode, code editors remain dark.
-- **Colors:** Based on CSS variables (switchable via theme):
-  - Background: `#0f172a`
-  - Card: `rgba(30, 41, 59, 0.8)` (glassmorphism)
-  - Accent: `#6366f1` (indigo)
-  - Text: `#f1f5f9`
-  - Muted: `#94a3b8`
-  - Border: `rgba(255,255,255,0.1)`
-  - Success: `#22c55e`
-  - Warning: `#f59e0b`
-  - Error: `#ef4444`
-- **Radius:** 8px (inputs/buttons), 16px (cards)
-- **Font:** Inter or system-ui
-- **Glassmorphism:** backdrop-filter on cards, subtle borders
-- **Animations:** Subtle transitions (200-300ms), no heavy animations that distract from learning
+After each changing part, do an architecture/code-quality review:
 
----
+- Does the change move the app toward the finished working platform?
+- Are domain rules enforced on the backend, not only in UI?
+- Are user identity and role boundaries safe?
+- Is the code simpler than the alternative and free of broad premature
+  abstraction?
+- Did we avoid duplicating rules across components/services?
+- Are tests permanent and meaningful, not temporary scripts?
+- Did we verify the exact workflow touched?
 
-## What NOT to Build
-
-- Payment system
-- Parent accounts
-- Public student profiles / social features
-- Student-to-student chat
-- Course marketplace
-- Complex certificates / badges
-- Full native mobile app
-- Collaborative editing
-- Third-party integrations (LMS, Slack, etc.)
-
----
-
-## Security Rules
-
-- Never expose student emails to other students
-- Teacher approval required before student can access content
-- Python sandbox must be isolated (no filesystem, no network, time-limited)
-- Rate-limit AI generation calls
-- Sanitize all user-generated content (XSS prevention)
-- JWT tokens with reasonable expiry, refresh tokens
-
----
-
-## Testing Priorities
-
-Focus testing effort on:
-1. Exercise checking correctness (student should not pass with wrong code)
-2. Progress tracking accuracy (student should never lose progress)
-3. Role authorization (student should never see teacher tools)
-4. Content model integrity (published content should be complete)
-
-Lower priority:
-- UI snapshot tests
-- E2E for every flow (manual testing is OK for v1)
-
----
-
-## Key Decisions Log
-
-| Decision | Choice | Reason |
-|---|---|---|
-| Individual lessons | Model as group of one | Simpler data model, same API |
-| Content language | Monolingual content, bilingual UI | Content is created per-group anyway |
-| Real-time dashboard | WebSocket with polling fallback | Teacher needs instant visibility |
-| Live Student View | WebSocket State Reconstruction | Screen sharing is too heavy; sync code state & cursor coords instead. |
-| AI to student directly | No. Teacher-approved hints only | Trust and safety |
-| First exercise types | Text output + multiple choice | Easiest to auto-check |
-| Code execution | Server-side sandbox only | Security, no client-side eval |
+Do not claim something is complete unless it is implemented, connected to real
+data, and verified by current evidence.
