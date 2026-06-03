@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 
 interface LessonSnapshot {
@@ -39,6 +39,70 @@ export class LessonsService {
     }
 
     return session;
+  }
+
+  async getStudentLiveContext(userId: string, partId: string) {
+    const part = await this.prisma.coursePart.findUnique({
+      where: { id: partId },
+      include: {
+        theme: {
+          select: {
+            courseId: true,
+            course: {
+              select: { id: true, title: true, icon: true }
+            }
+          }
+        }
+      }
+    });
+
+    if (!part) {
+      throw new NotFoundException(`Part ${partId} was not found`);
+    }
+
+    const membership = await this.prisma.groupMember.findFirst({
+      where: {
+        userId,
+        group: { courseId: part.theme.courseId }
+      },
+      include: {
+        group: {
+          include: {
+            course: {
+              select: { id: true, title: true, icon: true }
+            },
+            sessions: {
+              where: { active: true },
+              orderBy: { startedAt: "desc" },
+              take: 1
+            }
+          }
+        }
+      }
+    });
+
+    if (!membership) {
+      throw new NotFoundException(`Student is not assigned to a group for part ${partId}`);
+    }
+
+    const session = membership.group.sessions[0] || null;
+
+    return {
+      group: {
+        id: membership.group.id,
+        name: membership.group.name,
+        courseId: membership.group.courseId,
+        courseTitle: membership.group.course?.title || part.theme.course.title,
+        courseIcon: membership.group.course?.icon || part.theme.course.icon || "📚"
+      },
+      session: session
+        ? {
+            id: session.id,
+            startedAt: session.startedAt,
+            active: session.active
+          }
+        : null
+    };
   }
 
   async startLesson(groupId: string) {
@@ -293,6 +357,20 @@ export class LessonsService {
     helpMessage?: string;
     attempts?: number;
   }) {
+    const membership = await this.prisma.groupMember.findUnique({
+      where: {
+        groupId_userId: {
+          groupId: payload.groupId,
+          userId: payload.studentId
+        }
+      },
+      select: { id: true }
+    });
+
+    if (!membership) {
+      throw new BadRequestException("Student is not a member of this lesson group");
+    }
+
     let session = await this.prisma.lessonSession.findFirst({
       where: { groupId: payload.groupId, active: true },
       select: { id: true }

@@ -136,7 +136,34 @@ const goToHomeworkDraft = () => {
 };
 
 const students = computed(() => {
-  const list = [...lessonStore.activeStudents];
+  const openHelpByUser = new Map(openRequests.value.map(request => [request.userId, request]));
+  const list = lessonStore.activeStudents.map(student => {
+    const helpRequest = openHelpByUser.get(student.id);
+    if (!helpRequest) return student;
+
+    return {
+      ...student,
+      status: 'help_requested' as StudentStatus,
+      helpMessage: helpRequest.message || student.helpMessage,
+      lastActive: new Date(helpRequest.createdAt || Date.now()).getTime()
+    };
+  });
+
+  openRequests.value.forEach(request => {
+    if (!request.user || list.some(student => student.id === request.userId)) return;
+
+    list.push({
+      id: request.userId,
+      name: request.user.name,
+      avatarInitials: request.user.avatarInitials || request.user.name.slice(0, 2).toUpperCase(),
+      partId: request.partId || 'p_python_objects',
+      stepIndex: 1,
+      status: 'help_requested',
+      lastActive: new Date(request.createdAt || Date.now()).getTime(),
+      helpMessage: request.message,
+      attempts: 1
+    });
+  });
 
   // Sort by urgency: help_requested first, then stuck, then active, then idle
   return list.sort((a, b) => {
@@ -402,6 +429,7 @@ onUnmounted(() => {
                 <div class="form-group mb-sm">
                   <textarea 
                     v-model="teacherReplies[req.id]" 
+                    data-testid="teacher-help-reply"
                     placeholder="Написати відповідь..." 
                     rows="3" 
                     class="input-base text-sm w-full"
@@ -409,7 +437,13 @@ onUnmounted(() => {
                   ></textarea>
                 </div>
 
-                <BaseButton block variant="primary" size="sm" @click="submitAnswer(req.id, req.userId)">
+                <BaseButton
+                  data-testid="send-help-reply-button"
+                  block
+                  variant="primary"
+                  size="sm"
+                  @click="submitAnswer(req.id, req.userId)"
+                >
                   Відправити відповідь
                 </BaseButton>
               </div>

@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Request, UseGuards } from "@nestjs/common";
 import { LessonsService } from "./lessons.service";
+import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 
 @Controller("lessons")
 export class LessonsController {
@@ -18,6 +19,12 @@ export class LessonsController {
   @Post("end/:sessionId")
   endLesson(@Param("sessionId") sessionId: string) {
     return this.lessonsService.endLesson(sessionId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get("student-context/:partId")
+  getStudentLiveContext(@Param("partId") partId: string, @Request() req: any) {
+    return this.lessonsService.getStudentLiveContext(req.user.id, partId);
   }
 
   @Get(":sessionId/summary")

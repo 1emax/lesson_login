@@ -67,6 +67,7 @@ export class LessonsGateway implements OnGatewayConnection, OnGatewayDisconnect 
       });
     } catch (error) {
       console.error('Failed to persist student status update', error);
+      return;
     }
 
     // Broadcast to everyone in the group room (mostly the Teacher)

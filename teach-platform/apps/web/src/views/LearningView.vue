@@ -41,6 +41,7 @@ const isPersistingProgress = ref(false);
 const isCompleted = ref(false);
 const isCompletionModalOpen = ref(false);
 const isStudentLiveConnected = ref(false);
+const liveGroupId = ref<string | null>(null);
 const persistedStepIds = new Set<string>();
 
 const isAiLoading = ref(false);
@@ -135,7 +136,21 @@ const redirectFromLockedPart = (loadedCourseId: string, partId: string, status: 
   });
 };
 
-const connectStudentLivePart = (partId: string) => {
+const fetchStudentLiveContext = async (partId: string) => {
+  if (currentRole.value !== 'STUDENT') return null;
+
+  try {
+    const response = await api.get(`/lessons/student-context/${partId}`);
+    liveGroupId.value = response.data.group.id;
+    return response.data;
+  } catch (error) {
+    console.error('Failed to load student live lesson context', error);
+    liveGroupId.value = null;
+    return null;
+  }
+};
+
+const connectStudentLivePart = (partId: string, groupId: string) => {
   const mountedUser = authStore.user;
   if (currentRole.value === 'STUDENT' && mountedUser) {
     isStudentLiveConnected.value = true;
@@ -145,7 +160,8 @@ const connectStudentLivePart = (partId: string) => {
       undefined,
       partId,
       currentStepIndex.value + 1,
-      attempts.value
+      attempts.value,
+      groupId
     );
     watchStore.joinWatchRoom(mountedUser.id);
     socket.on('help:resolved', () => {
@@ -156,7 +172,8 @@ const connectStudentLivePart = (partId: string) => {
           undefined,
           partId,
           currentStepIndex.value + 1,
-          attempts.value
+          attempts.value,
+          groupId
         );
       }
     });
@@ -179,7 +196,11 @@ onMounted(async () => {
     }
 
     await markPartInProgress(String(partId));
-    connectStudentLivePart(String(partId));
+    const liveContext = await fetchStudentLiveContext(String(partId));
+    if (liveContext?.group?.id) {
+      connectStudentLivePart(String(partId), liveContext.group.id);
+    }
+
     const firstStep = res.data.steps?.[currentStepIndex.value];
     if (firstStep) {
       isCompleted.value = isAutoCompletedStep(firstStep);
@@ -255,20 +276,22 @@ const submitHelpRequest = async () => {
     const stepId = currentStep.value?.id;
     
     await api.post('/help/create', {
-      userId: authStore.user.id,
       partId,
       stepId,
       message: studentHelpMessage.value
     });
 
-    lessonStore.studentRequestHelp(
-      authStore.user.id,
-      studentHelpMessage.value,
-      authStore.user.name,
-      partId,
-      currentStepIndex.value + 1,
-      attempts.value
-    );
+    if (liveGroupId.value) {
+      lessonStore.studentRequestHelp(
+        authStore.user.id,
+        studentHelpMessage.value,
+        authStore.user.name,
+        partId,
+        currentStepIndex.value + 1,
+        attempts.value,
+        liveGroupId.value
+      );
+    }
 
     isHelpModalOpen.value = false;
     consoleOutput.value = `> terminal \n🆘 Запит допомоги надіслано вчителю!\nПовідомлення: "${studentHelpMessage.value}"`;
@@ -421,7 +444,7 @@ watch(currentStepIndex, (newIdx) => {
 
 watch([codeInput, consoleOutput, currentStepIndex], () => {
   const studentUser = authStore.user;
-  if (currentRole.value === 'STUDENT' && studentUser) {
+  if (currentRole.value === 'STUDENT' && studentUser && liveGroupId.value) {
     const partId = route.params.partId as string || 'p_python_objects';
     lessonStore.emitStudentStatus(
       studentUser,
@@ -429,7 +452,8 @@ watch([codeInput, consoleOutput, currentStepIndex], () => {
       undefined,
       partId,
       currentStepIndex.value + 1,
-      attempts.value
+      attempts.value,
+      liveGroupId.value
     );
     socket.emit('student:workspaceUpdate', {
       studentId: studentUser.id,
@@ -464,7 +488,7 @@ const parsedContent = computed(() => {
 
 onUnmounted(() => {
   window.removeEventListener('mousemove', handleMouseMove);
-  if (currentRole.value === 'STUDENT' && isStudentLiveConnected.value) {
+  if (currentRole.value === 'STUDENT' && isStudentLiveConnected.value && liveGroupId.value) {
     const partId = route.params.partId as string || 'p_python_objects';
     lessonStore.emitStudentStatus(
       authStore.user,
@@ -472,7 +496,8 @@ onUnmounted(() => {
       undefined,
       partId,
       currentStepIndex.value + 1,
-      attempts.value
+      attempts.value,
+      liveGroupId.value
     );
   }
 });
@@ -577,7 +602,7 @@ onUnmounted(() => {
     <!-- Bottom Action Bar -->
     <footer class="learning-footer">
       <div class="flex-1 flex gap-sm">
-        <BaseButton variant="ghost" size="sm" @click="openHelpModal">
+        <BaseButton data-testid="open-help-modal-button" variant="ghost" size="sm" @click="openHelpModal">
           <HelpCircle :size="16" /> Потрібна допомога
         </BaseButton>
         <BaseButton variant="secondary" size="sm" @click="askAiHelp" :isLoading="isAiLoading">
@@ -632,6 +657,7 @@ onUnmounted(() => {
         <p class="text-secondary text-sm mb-sm">Опишіть вчителю, з якими саме труднощами ви зіткнулися на цьому кроці:</p>
         <textarea 
           v-model="studentHelpMessage" 
+          data-testid="student-help-message"
           placeholder="Що саме не зрозуміло? Наприклад: не знаю, куди поставити кому в об'єкті..." 
           rows="4" 
           class="input-base text-sm w-full"
@@ -641,7 +667,12 @@ onUnmounted(() => {
       
       <template #footer>
         <BaseButton variant="ghost" @click="isHelpModalOpen = false">Скасувати</BaseButton>
-        <BaseButton variant="primary" :isLoading="isSubmittingHelp" @click="submitHelpRequest">
+        <BaseButton
+          data-testid="send-help-request-button"
+          variant="primary"
+          :isLoading="isSubmittingHelp"
+          @click="submitHelpRequest"
+        >
           Відправити запит
         </BaseButton>
       </template>
