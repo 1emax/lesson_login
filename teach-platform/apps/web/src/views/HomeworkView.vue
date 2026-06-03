@@ -304,7 +304,14 @@ onMounted(loadDraft);
     </div>
     <div class="flex gap-sm">
       <BaseButton variant="ghost" @click="loadDraft">Скинути зміни</BaseButton>
-      <BaseButton variant="primary" :isLoading="isPublishing" @click="publishHomework">📤 Опублікувати</BaseButton>
+      <BaseButton
+        data-testid="publish-homework-button"
+        variant="primary"
+        :isLoading="isPublishing"
+        @click="publishHomework"
+      >
+        📤 Опублікувати
+      </BaseButton>
     </div>
   </div>
 </template>

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 
 interface CreateHomeworkDto {
@@ -150,7 +150,7 @@ export class HomeworkService {
       .map((membership) => membership.group.courseId)
       .filter((courseId): courseId is string => Boolean(courseId));
 
-    return this.prisma.homework.findMany({
+    const homeworks = await this.prisma.homework.findMany({
       where: { courseId: { in: Array.from(new Set(courseIds)) } },
       include: {
         submissions: {
@@ -159,9 +159,39 @@ export class HomeworkService {
       },
       orderBy: { createdAt: 'desc' }
     });
+
+    return homeworks.map(homework => ({
+      ...homework,
+      tasksJson: this.filterTasksForStudent(homework.tasksJson, userId)
+    }));
   }
 
   async submitHomework(homeworkId: string, userId: string, answersJson: string, score?: number) {
+    if (!answersJson) {
+      throw new BadRequestException('answersJson is required');
+    }
+
+    const homework = await this.prisma.homework.findUnique({
+      where: { id: homeworkId },
+      select: { courseId: true }
+    });
+
+    if (!homework) {
+      throw new NotFoundException(`Homework ${homeworkId} was not found`);
+    }
+
+    const membership = await this.prisma.groupMember.findFirst({
+      where: {
+        userId,
+        group: { courseId: homework.courseId }
+      },
+      select: { id: true }
+    });
+
+    if (!membership) {
+      throw new ForbiddenException('Student is not assigned to this homework course');
+    }
+
     return this.prisma.homeworkSubmission.upsert({
       where: {
         homeworkId_userId: { homeworkId, userId }
@@ -197,6 +227,19 @@ export class HomeworkService {
       .map(([label, count]) => ({ label, count }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 4);
+  }
+
+  private filterTasksForStudent(tasksJson: string, userId: string) {
+    try {
+      const tasks = JSON.parse(tasksJson || '[]');
+      if (!Array.isArray(tasks)) return '[]';
+
+      return JSON.stringify(
+        tasks.filter((task: { studentId?: string }) => !task.studentId || task.studentId === userId)
+      );
+    } catch {
+      return '[]';
+    }
   }
 
   private buildStrugglingStudents(members: any[], stuckPresences: any[], failedSubmissions: any[], helpRequests: any[]) {

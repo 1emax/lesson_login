@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, Param, Post, Request, UseGuards } from "@nestjs/common";
 import { HomeworkService } from "./homework.service";
+import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 
 interface CreateHomeworkBody {
   title: string;
@@ -27,18 +28,30 @@ export class HomeworkController {
     return this.homeworkService.listHomeworkForCourse(courseId);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Get("student/me")
+  listHomeworkForCurrentStudent(@Request() req: any) {
+    return this.homeworkService.listHomeworkForStudent(req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get("student/:userId")
-  listHomeworkForStudent(@Param("userId") userId: string) {
+  listHomeworkForStudent(@Param("userId") userId: string, @Request() req: any) {
+    if (req.user.role !== 'TEACHER' && req.user.id !== userId) {
+      throw new ForbiddenException('Students can only read their own homework');
+    }
+
     return this.homeworkService.listHomeworkForStudent(userId);
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post(":homeworkId/submit")
   submitHomework(
     @Param("homeworkId") homeworkId: string,
-    @Body("userId") userId: string,
+    @Request() req: any,
     @Body("answersJson") answersJson: string,
     @Body("score") score?: number
   ) {
-    return this.homeworkService.submitHomework(homeworkId, userId, answersJson, score);
+    return this.homeworkService.submitHomework(homeworkId, req.user.id, answersJson, score);
   }
 }

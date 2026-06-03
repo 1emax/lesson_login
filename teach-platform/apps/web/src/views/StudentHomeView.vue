@@ -31,7 +31,7 @@ const handleCourseAction = (courseId: string) => {
 const fetchHomework = async () => {
   if (!authStore.user) return;
   try {
-    const response = await api.get(`/homework/student/${authStore.user.id}`);
+    const response = await api.get('/homework/student/me');
     homeworkItems.value = response.data;
   } catch (error) {
     console.error('Failed to fetch homework', error);
@@ -74,7 +74,6 @@ const submitHomework = async () => {
     const score = tasks.length > 0 ? Math.round((answeredCount / tasks.length) * 100) : 0;
 
     await api.post(`/homework/${selectedHomework.value.id}/submit`, {
-      userId: authStore.user.id,
       answersJson: JSON.stringify(homeworkAnswers.value),
       score
     });
@@ -176,6 +175,7 @@ const submitHomework = async () => {
         <BaseCard
           v-for="homework in activeHomework"
           :key="homework.id"
+          data-testid="student-homework-card"
           interactive
           statusLine="warning"
           @click="openHomework(homework)"
@@ -280,6 +280,7 @@ const submitHomework = async () => {
         <pre v-if="task.code" class="task-code">{{ task.code }}</pre>
         <textarea
           v-model="homeworkAnswers[task.id]"
+          data-testid="homework-answer-box"
           class="answer-box"
           rows="3"
           placeholder="Напиши відповідь або код..."
@@ -289,7 +290,12 @@ const submitHomework = async () => {
 
     <template #footer>
       <BaseButton variant="ghost" @click="selectedHomework = null">Скасувати</BaseButton>
-      <BaseButton variant="primary" :isLoading="isSubmittingHomework" @click="submitHomework">
+      <BaseButton
+        data-testid="submit-homework-button"
+        variant="primary"
+        :isLoading="isSubmittingHomework"
+        @click="submitHomework"
+      >
         Відправити
       </BaseButton>
     </template>
