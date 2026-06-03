@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { SandboxLanguage, SandboxService } from "../sandbox/sandbox.service";
-import { ProgressStatus, StepType } from "@prisma/client";
+import { ProgressStatus, Role, StepType } from "@prisma/client";
 
 interface SubmitStepInput {
   userId: string;
+  userRole?: Role | string;
   partId: string;
   stepId: string;
   code?: string;
@@ -45,6 +46,11 @@ interface UpdateStepInput {
   published?: boolean;
 }
 
+interface AuthenticatedUser {
+  id: string;
+  role?: Role | string;
+}
+
 @Injectable()
 export class CoursesService {
   constructor(
@@ -52,11 +58,30 @@ export class CoursesService {
     private sandboxService: SandboxService
   ) {}
 
-  async listCourses() {
-    return this.prisma.course.findMany();
+  async listCourses(user: AuthenticatedUser) {
+    if (this.isTeacher(user)) {
+      return this.prisma.course.findMany();
+    }
+
+    return this.prisma.course.findMany({
+      where: {
+        groups: {
+          some: {
+            members: {
+              some: { userId: user.id }
+            }
+          }
+        }
+      }
+    });
   }
 
-  async getCourse(courseId: string) {
+  async getCourse(courseId: string, user: AuthenticatedUser) {
+    if (!this.isTeacher(user)) {
+      await this.assertStudentCanAccessCourse(user.id, courseId);
+      return this.getPublishedCourseForStudent(courseId);
+    }
+
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
       include: {
@@ -112,7 +137,7 @@ export class CoursesService {
       throw new BadRequestException(`Unsupported progress status: ${status}`);
     }
 
-    await this.assertStudentCanAccessPart(userId, partId);
+    await this.assertStudentCanOpenPart(userId, partId);
 
     const existing = await this.prisma.partProgress.findUnique({
       where: {
@@ -147,7 +172,15 @@ export class CoursesService {
       throw new BadRequestException(`Step ${input.stepId} does not belong to part ${input.partId}`);
     }
 
-    await this.assertStudentCanAccessPart(input.userId, input.partId);
+    const isTeacher = this.isTeacher({ id: input.userId, role: input.userRole });
+
+    if (!isTeacher && !step.published) {
+      throw new NotFoundException(`Step ${input.stepId} not found`);
+    }
+
+    if (!isTeacher) {
+      await this.assertStudentCanOpenPart(input.userId, input.partId);
+    }
 
     const check = await this.checkStep(input, step);
 
@@ -316,6 +349,20 @@ export class CoursesService {
     return nextTheme?.parts[0] || null;
   }
 
+  private async assertStudentCanAccessCourse(userId: string, courseId: string) {
+    const membership = await this.prisma.groupMember.findFirst({
+      where: {
+        userId,
+        group: { courseId }
+      },
+      select: { id: true }
+    });
+
+    if (!membership) {
+      throw new ForbiddenException("Student is not assigned to this course");
+    }
+  }
+
   private async assertStudentCanAccessPart(userId: string, partId: string) {
     const part = await this.prisma.coursePart.findUnique({
       where: { id: partId },
@@ -339,7 +386,27 @@ export class CoursesService {
     });
 
     if (!membership) {
-      throw new BadRequestException("Student is not assigned to this course");
+      throw new ForbiddenException("Student is not assigned to this course");
+    }
+
+    return part;
+  }
+
+  private async assertStudentCanOpenPart(userId: string, partId: string) {
+    const part = await this.assertStudentCanAccessPart(userId, partId);
+    const progress = await this.prisma.partProgress.findUnique({
+      where: {
+        userId_partId: { userId, partId }
+      },
+      select: { status: true }
+    });
+
+    if (progress?.status === ProgressStatus.LOCKED || progress?.status === ProgressStatus.PENDING_UNLOCK) {
+      throw new ForbiddenException("Part is locked for this student");
+    }
+
+    if (!progress && !(await this.isFirstPublishedPart(part.theme.courseId, partId))) {
+      throw new ForbiddenException("Part is locked for this student");
     }
   }
 
@@ -366,7 +433,8 @@ export class CoursesService {
   }
 
 
-  async getPart(partId: string) {
+  async getPart(partId: string, user: AuthenticatedUser) {
+    const isTeacher = this.isTeacher(user);
     const part = await this.prisma.coursePart.findUnique({
       where: { id: partId },
       include: {
@@ -379,11 +447,20 @@ export class CoursesService {
           }
         },
         steps: {
+          where: isTeacher ? undefined : { published: true },
           orderBy: { order: 'asc' }
         }
       }
     });
     if (!part) throw new NotFoundException(`Part ${partId} not found`);
+
+    if (!isTeacher) {
+      await this.assertStudentCanOpenPart(user.id, partId);
+      if (part.steps.length === 0) {
+        throw new NotFoundException(`Part ${partId} not found`);
+      }
+    }
+
     return part;
   }
 
@@ -542,5 +619,69 @@ export class CoursesService {
     } catch {
       throw new BadRequestException(`${fieldName} must be valid JSON`);
     }
+  }
+
+  private async getPublishedCourseForStudent(courseId: string) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      include: {
+        themes: {
+          include: {
+            parts: {
+              include: {
+                steps: {
+                  where: { published: true },
+                  select: { id: true }
+                }
+              },
+              orderBy: { order: 'asc' }
+            }
+          },
+          orderBy: { order: 'asc' }
+        }
+      }
+    });
+
+    if (!course) {
+      throw new NotFoundException(`Course ${courseId} was not found`);
+    }
+
+    return {
+      ...course,
+      themes: course.themes
+        .map(theme => ({
+          ...theme,
+          parts: theme.parts
+            .map(part => {
+              const { steps, ...publicPart } = part;
+              return {
+                ...publicPart,
+                stepsCount: steps.length
+              };
+            })
+            .filter(part => part.stepsCount > 0)
+        }))
+        .filter(theme => theme.parts.length > 0)
+    };
+  }
+
+  private async isFirstPublishedPart(courseId: string, partId: string) {
+    const firstPart = await this.prisma.coursePart.findFirst({
+      where: {
+        theme: { courseId },
+        steps: { some: { published: true } }
+      },
+      orderBy: [
+        { theme: { order: 'asc' } },
+        { order: 'asc' }
+      ],
+      select: { id: true }
+    });
+
+    return firstPart?.id === partId;
+  }
+
+  private isTeacher(user: AuthenticatedUser) {
+    return user.role?.toString().toUpperCase() === Role.TEACHER;
   }
 }

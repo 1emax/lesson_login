@@ -11,20 +11,20 @@ export class CoursesController {
 
   @UseGuards(JwtAuthGuard)
   @Get()
-  listCourses() {
-    return this.coursesService.listCourses();
+  listCourses(@Request() req: any) {
+    return this.coursesService.listCourses(req.user);
   }
 
   @UseGuards(JwtAuthGuard)
   @Get("parts/:partId")
-  getPart(@Param("partId") partId: string) {
-    return this.coursesService.getPart(partId);
+  getPart(@Param("partId") partId: string, @Request() req: any) {
+    return this.coursesService.getPart(partId, req.user);
   }
 
   @UseGuards(JwtAuthGuard)
   @Get(":courseId")
-  getCourse(@Param("courseId") courseId: string) {
-    return this.coursesService.getCourse(courseId);
+  getCourse(@Param("courseId") courseId: string, @Request() req: any) {
+    return this.coursesService.getCourse(courseId, req.user);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -74,6 +74,7 @@ export class CoursesController {
       selectedAnswer,
       clientMarkedCorrect: isCorrect,
       clientResult: result,
+      userRole: req.user.role,
     });
   }
 
