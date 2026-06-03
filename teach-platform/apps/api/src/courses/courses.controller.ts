@@ -1,7 +1,8 @@
-import { Controller, Get, Param, Post, Body, Patch } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Request, UseGuards } from "@nestjs/common";
 import { CoursesService } from "./courses.service";
 import { SandboxLanguage } from "../sandbox/sandbox.service";
 import { ProgressStatus, StepType } from "@prisma/client";
+import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 
 @Controller("courses")
 export class CoursesController {
@@ -22,24 +23,38 @@ export class CoursesController {
     return this.coursesService.getCourse(courseId);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Get(":courseId/progress/me")
+  getMyProgress(@Param("courseId") courseId: string, @Request() req: any) {
+    return this.coursesService.getProgress(req.user.id, courseId);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get(":courseId/progress/:userId")
-  getProgress(@Param("courseId") courseId: string, @Param("userId") userId: string) {
+  getProgress(@Param("courseId") courseId: string, @Param("userId") userId: string, @Request() req: any) {
+    if (req.user.role !== "TEACHER" && req.user.id !== userId) {
+      throw new ForbiddenException("Students can only read their own progress");
+    }
+
     return this.coursesService.getProgress(userId, courseId);
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post("progress/:partId")
   updateProgress(
     @Param("partId") partId: string, 
-    @Body("userId") userId: string,
-    @Body("status") status: ProgressStatus
+    @Body("status") status: ProgressStatus,
+    @Request() req: any
   ) {
-    return this.coursesService.updateProgress(userId, partId, status);
+    return this.coursesService.updateProgress(req.user.id, partId, status);
   }
+
+  @UseGuards(JwtAuthGuard)
   @Post(":partId/steps/:stepId/submit")
   submitStep(
     @Param("partId") partId: string,
     @Param("stepId") stepId: string,
-    @Body("userId") userId: string,
+    @Request() req: any,
     @Body("code") code?: string,
     @Body("language") language?: SandboxLanguage,
     @Body("selectedAnswer") selectedAnswer?: string,
@@ -47,7 +62,8 @@ export class CoursesController {
     @Body("result") result?: string
   ) {
     return this.coursesService.submitStep({
-      userId,
+      userId: req.user.id,
+      partId,
       stepId,
       code,
       language,

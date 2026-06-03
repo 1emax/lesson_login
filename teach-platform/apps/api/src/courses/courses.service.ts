@@ -5,6 +5,7 @@ import { ProgressStatus, StepType } from "@prisma/client";
 
 interface SubmitStepInput {
   userId: string;
+  partId: string;
   stepId: string;
   code?: string;
   language?: SandboxLanguage;
@@ -111,6 +112,8 @@ export class CoursesService {
       throw new BadRequestException(`Unsupported progress status: ${status}`);
     }
 
+    await this.assertStudentCanAccessPart(userId, partId);
+
     const existing = await this.prisma.partProgress.findUnique({
       where: {
         userId_partId: { userId, partId }
@@ -133,12 +136,18 @@ export class CoursesService {
   async submitStep(input: SubmitStepInput) {
     const step = await this.prisma.step.findUnique({
       where: { id: input.stepId },
-      include: { part: true }
+      include: { part: { include: { theme: true } } }
     });
 
     if (!step) {
       throw new NotFoundException(`Step ${input.stepId} not found`);
     }
+
+    if (step.partId !== input.partId) {
+      throw new BadRequestException(`Step ${input.stepId} does not belong to part ${input.partId}`);
+    }
+
+    await this.assertStudentCanAccessPart(input.userId, input.partId);
 
     const check = await this.checkStep(input, step);
 
@@ -305,6 +314,33 @@ export class CoursesService {
     });
 
     return nextTheme?.parts[0] || null;
+  }
+
+  private async assertStudentCanAccessPart(userId: string, partId: string) {
+    const part = await this.prisma.coursePart.findUnique({
+      where: { id: partId },
+      include: {
+        theme: {
+          select: { courseId: true }
+        }
+      }
+    });
+
+    if (!part) {
+      throw new NotFoundException(`Part ${partId} was not found`);
+    }
+
+    const membership = await this.prisma.groupMember.findFirst({
+      where: {
+        userId,
+        group: { courseId: part.theme.courseId }
+      },
+      select: { id: true }
+    });
+
+    if (!membership) {
+      throw new BadRequestException("Student is not assigned to this course");
+    }
   }
 
   private parseJson(value: string | null | undefined) {

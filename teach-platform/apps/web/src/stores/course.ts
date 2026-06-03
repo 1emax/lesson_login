@@ -36,7 +36,7 @@ export const useCourseStore = defineStore('course', () => {
       courseData.value = res.data;
       
       if (authStore.user) {
-        const progRes = await api.get(`/courses/${courseId}/progress/${authStore.user.id}`);
+        const progRes = await api.get(`/courses/${courseId}/progress/me`);
         progress.value = progRes.data;
       }
     } catch (e) {
@@ -57,7 +57,6 @@ export const useCourseStore = defineStore('course', () => {
     if (progress.value[partId] === 'locked' && authStore.user) {
       progress.value[partId] = 'pending_unlock';
       await api.post('/progress/request', {
-        userId: authStore.user.id,
         partId
       });
     }
@@ -76,7 +75,6 @@ export const useCourseStore = defineStore('course', () => {
     progress.value[partId] = 'completed';
     if (authStore.user) {
       await api.post(`/courses/progress/${partId}`, {
-        userId: authStore.user.id,
         status: 'COMPLETED'
       });
     }

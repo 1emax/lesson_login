@@ -28,7 +28,7 @@ describe('Course Store', () => {
     
     vi.mocked(api.get).mockImplementation((url: string) => {
       if (url === '/courses/c_1') return Promise.resolve({ data: mockCourse });
-      if (url === '/courses/c_1/progress/1') return Promise.resolve({ data: mockProgress });
+      if (url === '/courses/c_1/progress/me') return Promise.resolve({ data: mockProgress });
       return Promise.reject(new Error('not found'));
     });
 
@@ -50,7 +50,6 @@ describe('Course Store', () => {
 
     expect(courseStore.progress['p_1']).toBe('completed');
     expect(api.post).toHaveBeenCalledWith('/courses/progress/p_1', {
-      userId: '1',
       status: 'COMPLETED'
     });
   });

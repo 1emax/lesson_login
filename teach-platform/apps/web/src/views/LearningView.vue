@@ -114,7 +114,6 @@ const markPartInProgress = async (partId: string) => {
 
   try {
     await api.post(`/courses/progress/${partId}`, {
-      userId: authStore.user.id,
       status: 'IN_PROGRESS'
     });
   } catch (error) {
@@ -125,7 +124,7 @@ const markPartInProgress = async (partId: string) => {
 const getPartAccessStatus = async (loadedCourseId: string, partId: string): Promise<PartAccessStatus> => {
   if (currentRole.value !== 'STUDENT' || !authStore.user) return 'not_started';
 
-  const response = await api.get(`/courses/${loadedCourseId}/progress/${authStore.user.id}`);
+  const response = await api.get(`/courses/${loadedCourseId}/progress/me`);
   return response.data?.[partId] || 'locked';
 };
 
@@ -239,7 +238,6 @@ const submitCode = async () => {
   try {
     if (authStore.user && currentStep.value) {
       const submitRes = await api.post(`/courses/${partData.value.id}/steps/${currentStep.value.id}/submit`, {
-        userId: authStore.user.id,
         code: codeInput.value,
         language: activeLanguage.value
       });
@@ -350,9 +348,7 @@ const persistCurrentStepCompletion = async () => {
 
   isPersistingProgress.value = true;
   try {
-    const payload: Record<string, unknown> = {
-      userId: authStore.user.id
-    };
+    const payload: Record<string, unknown> = {};
 
     if (currentStep.value.type === 'CHECKPOINT') {
       payload.selectedAnswer = selectedOption.value;

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 
 @Injectable()
@@ -89,9 +89,25 @@ export class ProgressService {
   }
 
   async createUnlockRequest(userId: string, partId: string, message?: string) {
-    const part = await this.prisma.coursePart.findUnique({ where: { id: partId } });
+    const part = await this.prisma.coursePart.findUnique({
+      where: { id: partId },
+      include: { theme: { select: { courseId: true } } }
+    });
+
     if (!part) {
       throw new NotFoundException('Part not found');
+    }
+
+    const membership = await this.prisma.groupMember.findFirst({
+      where: {
+        userId,
+        group: { courseId: part.theme.courseId }
+      },
+      select: { id: true }
+    });
+
+    if (!membership) {
+      throw new BadRequestException('Student is not assigned to this course');
     }
 
     const existing = await this.prisma.unlockRequest.findFirst({
@@ -161,9 +177,22 @@ export class ProgressService {
       throw new NotFoundException('Unlock request not found');
     }
 
-    return this.prisma.unlockRequest.update({
+    const updatedRequest = await this.prisma.unlockRequest.update({
       where: { id: requestId },
       data: { status: 'REJECTED' }
     });
+
+    await this.prisma.partProgress.upsert({
+      where: {
+        userId_partId: {
+          userId: request.userId,
+          partId: request.partId
+        }
+      },
+      update: { status: 'LOCKED' },
+      create: { userId: request.userId, partId: request.partId, status: 'LOCKED' }
+    });
+
+    return updatedRequest;
   }
 }
