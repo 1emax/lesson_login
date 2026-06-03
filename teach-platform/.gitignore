@@ -6,3 +6,4 @@ apps/*/dist/
 !.env.example
 *.log
 .DS_Store
+pet-runs/
