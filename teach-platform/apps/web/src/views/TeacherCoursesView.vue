@@ -4,6 +4,7 @@ import { api } from '@/api';
 import BaseButton from '@/components/ui/BaseButton.vue';
 
 type StepType = 'EXPLANATION' | 'EXAMPLE' | 'PRACTICE' | 'CHECKPOINT' | 'SKILL_GATE' | 'REPAIR' | 'HOMEWORK';
+type EditorMode = 'guided' | 'json';
 
 interface CourseSummary {
   id: string;
@@ -37,6 +38,28 @@ interface Step {
   published: boolean;
 }
 
+interface ContentDraft {
+  text: string;
+  code: string;
+  question: string;
+  optionsText: string;
+  answer: string;
+}
+
+interface ExerciseDraft {
+  language: 'javascript' | 'python';
+  starterCode: string;
+  expectedOutput: string;
+  codeIncludesText: string;
+  outputIncludesText: string;
+}
+
+interface ExerciseAssertion {
+  type?: string;
+  value?: string;
+  message?: string;
+}
+
 const courses = ref<CourseSummary[]>([]);
 const selectedCourseId = ref('');
 const course = ref<CourseDetail | null>(null);
@@ -47,6 +70,7 @@ const isLoading = ref(false);
 const isSaving = ref(false);
 const message = ref('');
 const error = ref('');
+const editorMode = ref<EditorMode>('guided');
 
 const courseForm = ref({ title: '', icon: '', description: '' });
 const partForm = ref({ title: '', stepsCount: 0 });
@@ -55,6 +79,20 @@ const stepForm = ref({
   contentJson: '{}',
   exerciseJson: '',
   published: true
+});
+const contentDraft = ref<ContentDraft>({
+  text: '',
+  code: '',
+  question: '',
+  optionsText: '',
+  answer: ''
+});
+const exerciseDraft = ref<ExerciseDraft>({
+  language: 'javascript',
+  starterCode: '',
+  expectedOutput: '',
+  codeIncludesText: '',
+  outputIncludesText: ''
 });
 
 const stepTypes: StepType[] = ['EXPLANATION', 'EXAMPLE', 'PRACTICE', 'CHECKPOINT', 'SKILL_GATE', 'REPAIR', 'HOMEWORK'];
@@ -74,6 +112,131 @@ const formatJson = (value: string | null | undefined) => {
   } catch {
     return value;
   }
+};
+
+const parseJsonObject = (value: string | null | undefined) => {
+  if (!value?.trim()) return {};
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const linesFromText = (value: string) => {
+  return value
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean);
+};
+
+const assertionLines = (exercise: Record<string, any>, type: 'includes' | 'output_includes') => {
+  const assertions = Array.isArray(exercise.assertions) ? exercise.assertions : [];
+  return assertions
+    .filter(assertion => assertion?.type === type && assertion.value)
+    .map(assertion => assertion.value)
+    .join('\n');
+};
+
+const optionsFromText = computed(() => linesFromText(contentDraft.value.optionsText));
+
+const contentPreview = computed(() => ({
+  text: contentDraft.value.text.trim(),
+  code: contentDraft.value.code.trim(),
+  question: contentDraft.value.question.trim(),
+  options: optionsFromText.value,
+  answer: contentDraft.value.answer.trim()
+}));
+
+const setOrDelete = (target: Record<string, any>, key: string, value: string | string[]) => {
+  if (Array.isArray(value)) {
+    if (value.length > 0) target[key] = value;
+    else delete target[key];
+    return;
+  }
+
+  const trimmed = value.trim();
+  if (trimmed) target[key] = trimmed;
+  else delete target[key];
+};
+
+const syncDraftsFromJson = () => {
+  const content = parseJsonObject(stepForm.value.contentJson);
+  const exercise = parseJsonObject(stepForm.value.exerciseJson);
+  const language = exercise.language === 'python' ? 'python' : 'javascript';
+
+  contentDraft.value = {
+    text: typeof content.text === 'string' ? content.text : '',
+    code: typeof content.code === 'string' ? content.code : '',
+    question: typeof content.question === 'string' ? content.question : '',
+    optionsText: Array.isArray(content.options) ? content.options.join('\n') : '',
+    answer: typeof content.answer === 'string' ? content.answer : ''
+  };
+
+  exerciseDraft.value = {
+    language,
+    starterCode: typeof exercise.starterCode === 'string' ? exercise.starterCode : '',
+    expectedOutput: typeof exercise.expectedOutput === 'string' ? exercise.expectedOutput : '',
+    codeIncludesText: assertionLines(exercise, 'includes'),
+    outputIncludesText: assertionLines(exercise, 'output_includes')
+  };
+};
+
+const setEditorMode = (mode: EditorMode) => {
+  if (mode === 'guided') {
+    syncDraftsFromJson();
+  }
+  editorMode.value = mode;
+};
+
+const buildContentJson = () => {
+  const next = { ...parseJsonObject(stepForm.value.contentJson) };
+  setOrDelete(next, 'text', contentDraft.value.text);
+  setOrDelete(next, 'code', contentDraft.value.code);
+  setOrDelete(next, 'question', contentDraft.value.question);
+  setOrDelete(next, 'options', optionsFromText.value);
+  setOrDelete(next, 'answer', contentDraft.value.answer);
+  return JSON.stringify(next, null, 2);
+};
+
+const buildExerciseJson = () => {
+  const next = { ...parseJsonObject(stepForm.value.exerciseJson) };
+  const existingAssertions: ExerciseAssertion[] = Array.isArray(next.assertions) ? next.assertions : [];
+  const messageFor = (type: 'includes' | 'output_includes', value: string) => {
+    const existing = existingAssertions.find(assertion => assertion?.type === type && assertion.value === value);
+    if (typeof existing?.message === 'string' && existing.message.trim()) return existing.message;
+    return type === 'includes' ? `Код має містити: ${value}` : `Вивід має містити: ${value}`;
+  };
+  const codeIncludes = linesFromText(exerciseDraft.value.codeIncludesText);
+  const outputIncludes = linesFromText(exerciseDraft.value.outputIncludesText);
+  const assertions = [
+    ...codeIncludes.map(value => ({
+      type: 'includes',
+      value,
+      message: messageFor('includes', value)
+    })),
+    ...outputIncludes.map(value => ({
+      type: 'output_includes',
+      value,
+      message: messageFor('output_includes', value)
+    }))
+  ];
+
+  setOrDelete(next, 'starterCode', exerciseDraft.value.starterCode);
+  setOrDelete(next, 'expectedOutput', exerciseDraft.value.expectedOutput);
+  if (assertions.length > 0) next.assertions = assertions;
+  else delete next.assertions;
+
+  const hasExerciseConfig = Boolean(
+    exerciseDraft.value.starterCode.trim()
+    || exerciseDraft.value.expectedOutput.trim()
+    || assertions.length > 0
+  );
+
+  if (!hasExerciseConfig) return '';
+  next.language = exerciseDraft.value.language;
+  return JSON.stringify(next, null, 2);
 };
 
 const setMessage = (text: string) => {
@@ -162,6 +325,7 @@ const applyStepToForm = () => {
       exerciseJson: '',
       published: true
     };
+    syncDraftsFromJson();
     return;
   }
 
@@ -171,6 +335,7 @@ const applyStepToForm = () => {
     exerciseJson: formatJson(selectedStep.value.exerciseJson),
     published: selectedStep.value.published
   };
+  syncDraftsFromJson();
 };
 
 const saveCourse = async () => {
@@ -211,17 +376,22 @@ const saveStep = async () => {
   if (!selectedStep.value) return;
   isSaving.value = true;
   try {
-    validateJson(stepForm.value.contentJson, 'Контент');
-    if (stepForm.value.exerciseJson.trim()) {
-      validateJson(stepForm.value.exerciseJson, 'Завдання');
+    const contentJson = editorMode.value === 'guided' ? buildContentJson() : stepForm.value.contentJson;
+    const exerciseJson = editorMode.value === 'guided' ? buildExerciseJson() : stepForm.value.exerciseJson;
+
+    validateJson(contentJson, 'Контент');
+    if (exerciseJson.trim()) {
+      validateJson(exerciseJson, 'Завдання');
     }
 
     await api.patch(`/courses/steps/${selectedStep.value.id}`, {
       type: stepForm.value.type,
-      contentJson: stepForm.value.contentJson,
-      exerciseJson: stepForm.value.exerciseJson.trim() ? stepForm.value.exerciseJson : null,
+      contentJson,
+      exerciseJson: exerciseJson.trim() ? exerciseJson : null,
       published: stepForm.value.published
     });
+    stepForm.value.contentJson = contentJson;
+    stepForm.value.exerciseJson = exerciseJson;
     await loadPart();
     setMessage('Крок збережено.');
   } catch (saveError: any) {
@@ -350,13 +520,135 @@ onMounted(loadCourses);
             <span>Опубліковано для учнів</span>
           </label>
 
-          <label class="field-label">contentJson</label>
-          <textarea v-model="stepForm.contentJson" class="editor-input json-textarea" spellcheck="false"></textarea>
+          <div class="editor-mode-tabs">
+            <button
+              data-testid="guided-mode-tab"
+              class="editor-mode-tab"
+              :class="{ active: editorMode === 'guided' }"
+              @click="setEditorMode('guided')"
+            >
+              Конструктор
+            </button>
+            <button
+              data-testid="json-mode-tab"
+              class="editor-mode-tab"
+              :class="{ active: editorMode === 'json' }"
+              @click="setEditorMode('json')"
+            >
+              JSON
+            </button>
+          </div>
 
-          <label class="field-label">exerciseJson</label>
-          <textarea v-model="stepForm.exerciseJson" class="editor-input json-textarea" spellcheck="false" placeholder="Порожньо, якщо крок без вправи"></textarea>
+          <template v-if="editorMode === 'guided'">
+            <div class="guided-grid">
+              <div class="guided-section">
+                <div class="guided-title">Контент кроку</div>
+                <label class="field-label">Текст для учня</label>
+                <textarea
+                  data-testid="step-text-input"
+                  v-model="contentDraft.text"
+                  class="editor-input editor-textarea"
+                  rows="5"
+                  placeholder="Що учень має зрозуміти або зробити на цьому кроці"
+                ></textarea>
 
-          <BaseButton variant="primary" block :isLoading="isSaving" @click="saveStep">
+                <label class="field-label">Приклад коду</label>
+                <textarea
+                  data-testid="step-code-input"
+                  v-model="contentDraft.code"
+                  class="editor-input code-textarea"
+                  spellcheck="false"
+                  placeholder="Код, який треба показати зліва як приклад"
+                ></textarea>
+
+                <div class="guided-title mt-lg">Перевір себе</div>
+                <label class="field-label">Питання</label>
+                <input v-model="contentDraft.question" class="editor-input" type="text">
+
+                <label class="field-label">Варіанти відповідей</label>
+                <textarea
+                  data-testid="step-options-input"
+                  v-model="contentDraft.optionsText"
+                  class="editor-input compact-textarea"
+                  rows="4"
+                  placeholder="Один варіант у кожному рядку"
+                ></textarea>
+
+                <label class="field-label">Правильна відповідь</label>
+                <input v-model="contentDraft.answer" class="editor-input" type="text">
+              </div>
+
+              <div class="guided-section">
+                <div class="guided-title">Практика</div>
+                <label class="field-label">Мова</label>
+                <select v-model="exerciseDraft.language" class="editor-input">
+                  <option value="javascript">JavaScript</option>
+                  <option value="python">Python</option>
+                </select>
+
+                <label class="field-label">Стартовий код</label>
+                <textarea
+                  data-testid="step-starter-code-input"
+                  v-model="exerciseDraft.starterCode"
+                  class="editor-input code-textarea"
+                  spellcheck="false"
+                  placeholder="Код, який учень побачить у редакторі"
+                ></textarea>
+
+                <label class="field-label">Очікуваний вивід</label>
+                <input
+                  v-model="exerciseDraft.expectedOutput"
+                  class="editor-input"
+                  type="text"
+                  placeholder="Наприклад: Masha"
+                >
+
+                <label class="field-label">Код має містити</label>
+                <textarea
+                  v-model="exerciseDraft.codeIncludesText"
+                  class="editor-input compact-textarea"
+                  rows="4"
+                  placeholder="name&#10;age&#10;console.log"
+                ></textarea>
+
+                <label class="field-label">Вивід має містити</label>
+                <textarea
+                  v-model="exerciseDraft.outputIncludesText"
+                  class="editor-input compact-textarea"
+                  rows="3"
+                  placeholder="Один очікуваний фрагмент у рядку"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="step-preview mt-lg">
+              <div class="guided-title">Попередній вигляд для учня</div>
+              <p v-if="contentPreview.text" class="text-secondary">{{ contentPreview.text }}</p>
+              <pre v-if="contentPreview.code" class="preview-code"><code>{{ contentPreview.code }}</code></pre>
+              <div v-if="contentPreview.question" class="preview-question">
+                <strong>{{ contentPreview.question }}</strong>
+                <div class="preview-options">
+                  <span v-for="option in contentPreview.options" :key="option" class="badge badge-accent text-xs">
+                    {{ option }}
+                  </span>
+                </div>
+                <small v-if="contentPreview.answer" class="text-muted">Відповідь: {{ contentPreview.answer }}</small>
+              </div>
+              <div v-if="!contentPreview.text && !contentPreview.code && !contentPreview.question" class="empty-state">
+                Заповніть текст, код або питання, щоб побачити превʼю.
+              </div>
+            </div>
+          </template>
+
+          <template v-else>
+            <label class="field-label">contentJson</label>
+            <textarea data-testid="content-json-input" v-model="stepForm.contentJson" class="editor-input json-textarea" spellcheck="false"></textarea>
+
+            <label class="field-label">exerciseJson</label>
+            <textarea data-testid="exercise-json-input" v-model="stepForm.exerciseJson" class="editor-input json-textarea" spellcheck="false" placeholder="Порожньо, якщо крок без вправи"></textarea>
+          </template>
+
+          <BaseButton data-testid="save-step-button" variant="primary" block :isLoading="isSaving" @click="saveStep">
             Зберегти крок
           </BaseButton>
         </div>
@@ -526,6 +818,99 @@ onMounted(loadCourses);
   font-size: 0.85rem;
 }
 
+.editor-mode-tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: rgba(6, 9, 15, 0.36);
+}
+
+.editor-mode-tab {
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.85rem;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-weight: 700;
+  transition: all var(--transition);
+}
+
+.editor-mode-tab.active {
+  color: var(--text-bright);
+  background: var(--accent-dim);
+}
+
+.guided-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.guided-section {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: rgba(6, 9, 15, 0.24);
+}
+
+.guided-title {
+  color: var(--text-bright);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.code-textarea {
+  min-height: 145px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.compact-textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.step-preview {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: rgba(15, 23, 42, 0.34);
+}
+
+.preview-code {
+  margin: 0.75rem 0;
+  max-height: 220px;
+  overflow: auto;
+  padding: 0.85rem;
+  border-radius: var(--radius-md);
+  background: rgba(0, 0, 0, 0.36);
+  color: var(--text-bright);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.preview-question {
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: rgba(129, 140, 248, 0.08);
+}
+
+.preview-options {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin: 0.65rem 0;
+}
+
 .empty-state {
   color: var(--text-muted);
   border: 1px dashed var(--border);
@@ -537,6 +922,10 @@ onMounted(loadCourses);
 
 @media (max-width: 1100px) {
   .editor-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .guided-grid {
     grid-template-columns: 1fr;
   }
 }
