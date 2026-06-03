@@ -6,7 +6,7 @@ import BaseCard from '@/components/ui/BaseCard.vue';
 import { useI18n } from '@/composables/useI18n';
 import { useTeacherStore, type Group, type TeacherStudent } from '@/stores/teacher';
 import { useRouter } from 'vue-router';
-import { ArrowLeft, BookOpen, Check, Mail, PlayCircle } from '@lucide/vue';
+import { ArrowLeft, BookOpen, Check, Mail, Pencil, PlayCircle } from '@lucide/vue';
 
 const router = useRouter();
 const teacherStore = useTeacherStore();
@@ -15,6 +15,13 @@ const { t, locale } = useI18n();
 const isLoading = ref(false);
 const message = ref('');
 const processingStudentId = ref<string | null>(null);
+const editingGroupId = ref<string | null>(null);
+const processingGroupId = ref<string | null>(null);
+const groupForm = ref({
+  name: '',
+  courseId: '',
+  studentIds: [] as string[]
+});
 
 const activeStudents = computed(() => {
   return teacherStore.students
@@ -70,7 +77,8 @@ const fetchData = async () => {
     await Promise.all([
       teacherStore.fetchPendingStudents(),
       teacherStore.fetchStudents(),
-      teacherStore.fetchGroups()
+      teacherStore.fetchGroups(),
+      teacherStore.fetchCourses()
     ]);
   } finally {
     isLoading.value = false;
@@ -103,6 +111,49 @@ const openGroupLesson = (groupId: string) => {
 
 const openCourseBuilder = () => {
   router.push('/teacher/courses');
+};
+
+const startEditGroup = (group: Group) => {
+  editingGroupId.value = group.id;
+  groupForm.value = {
+    name: group.name,
+    courseId: group.courseId || group.course?.id || '',
+    studentIds: group.members.map(member => member.user.id)
+  };
+};
+
+const cancelEditGroup = () => {
+  editingGroupId.value = null;
+  groupForm.value = {
+    name: '',
+    courseId: '',
+    studentIds: []
+  };
+};
+
+const saveGroup = async (groupId: string) => {
+  if (!groupForm.value.name.trim()) return;
+  processingGroupId.value = groupId;
+  try {
+    await teacherStore.updateGroup(groupId, {
+      name: groupForm.value.name,
+      courseId: groupForm.value.courseId || null,
+      studentIds: groupForm.value.studentIds
+    });
+    message.value = t('teacher.users.groupSaved');
+    window.setTimeout(() => {
+      message.value = '';
+    }, 3000);
+    cancelEditGroup();
+    await Promise.all([
+      teacherStore.fetchGroups(),
+      teacherStore.fetchDashboardData()
+    ]);
+  } catch (error) {
+    console.error('Failed to update group', error);
+  } finally {
+    processingGroupId.value = null;
+  }
 };
 
 onMounted(fetchData);
@@ -275,6 +326,67 @@ onMounted(fetchData);
               </div>
             </div>
 
+            <div v-if="editingGroupId === group.id" class="group-edit-form">
+              <label class="group-edit-field">
+                <span>{{ t('teacher.users.groupName') }}</span>
+                <input
+                  v-model="groupForm.name"
+                  data-testid="group-name-input"
+                  class="group-edit-input"
+                  type="text"
+                >
+              </label>
+
+              <label class="group-edit-field">
+                <span>{{ t('teacher.users.groupCourse') }}</span>
+                <select
+                  v-model="groupForm.courseId"
+                  data-testid="group-course-select"
+                  class="group-edit-input"
+                >
+                  <option value="">{{ t('teacher.users.noCourse') }}</option>
+                  <option v-for="course in teacherStore.courses" :key="course.id" :value="course.id">
+                    {{ course.icon || '📚' }} {{ course.title }}
+                  </option>
+                </select>
+              </label>
+
+              <div class="group-edit-field">
+                <span>{{ t('teacher.users.groupStudents') }}</span>
+                <div class="group-student-picker">
+                  <label
+                    v-for="student in activeStudents"
+                    :key="student.id"
+                    class="group-student-option"
+                  >
+                    <input
+                      v-model="groupForm.studentIds"
+                      type="checkbox"
+                      :value="student.id"
+                    >
+                    <span class="avatar avatar-sm">{{ initialsFor(student) }}</span>
+                    <span>{{ student.name }}</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="group-edit-actions">
+                <BaseButton variant="ghost" size="sm" @click="cancelEditGroup">
+                  {{ t('teacher.users.cancel') }}
+                </BaseButton>
+                <BaseButton
+                  data-testid="save-group-button"
+                  variant="primary"
+                  size="sm"
+                  :isLoading="processingGroupId === group.id"
+                  :disabled="!groupForm.name.trim()"
+                  @click="saveGroup(group.id)"
+                >
+                  {{ t('teacher.users.saveGroup') }}
+                </BaseButton>
+              </div>
+            </div>
+
             <template #footer>
               <div class="group-actions">
                 <BaseButton variant="primary" size="sm" @click="openGroupLesson(group.id)">
@@ -282,6 +394,13 @@ onMounted(fetchData);
                 </BaseButton>
                 <BaseButton variant="ghost" size="sm" @click="openCourseBuilder">
                   <BookOpen :size="14" /> {{ t('teacher.users.openCourse') }}
+                </BaseButton>
+                <BaseButton
+                  variant="ghost"
+                  size="sm"
+                  @click="startEditGroup(group)"
+                >
+                  <Pencil :size="14" /> {{ t('teacher.users.editGroup') }}
                 </BaseButton>
               </div>
             </template>
@@ -416,6 +535,74 @@ onMounted(fetchData);
   font-size: 0.8rem;
 }
 
+.group-edit-form {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.group-edit-field {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.group-edit-input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(6, 9, 15, 0.45);
+  color: var(--text);
+  padding: 0.62rem 0.7rem;
+  font: inherit;
+  outline: none;
+}
+
+.group-edit-input:focus {
+  border-color: var(--accent);
+}
+
+.group-student-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.group-student-option {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(148, 163, 184, 0.05);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.group-student-option span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .group-actions {
   display: flex;
   gap: 0.5rem;
@@ -467,6 +654,10 @@ onMounted(fetchData);
 
   .student-card__body {
     flex-wrap: wrap;
+  }
+
+  .group-student-picker {
+    grid-template-columns: 1fr;
   }
 }
 </style>

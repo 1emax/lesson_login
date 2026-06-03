@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 
 @Injectable()
@@ -467,6 +467,43 @@ export class StudentsService {
         }
       });
       return group;
+    });
+  }
+
+  async updateGroup(
+    groupId: string,
+    payload: { name?: string; courseId?: string | null; studentIds?: string[] }
+  ) {
+    const existing = await this.prisma.group.findUnique({ where: { id: groupId } });
+    if (!existing) throw new NotFoundException(`Group ${groupId} was not found`);
+
+    const trimmedName = payload.name?.trim();
+    if (payload.name !== undefined && !trimmedName) {
+      throw new BadRequestException('Group name is required');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      if (payload.studentIds) {
+        await tx.groupMember.deleteMany({ where: { groupId } });
+        if (payload.studentIds.length > 0) {
+          await tx.groupMember.createMany({
+            data: payload.studentIds.map(userId => ({ groupId, userId })),
+            skipDuplicates: true
+          });
+        }
+      }
+
+      return tx.group.update({
+        where: { id: groupId },
+        data: {
+          name: trimmedName,
+          courseId: payload.courseId === undefined ? undefined : payload.courseId || null
+        },
+        include: {
+          course: true,
+          members: { include: { user: true } }
+        }
+      });
     });
   }
 }

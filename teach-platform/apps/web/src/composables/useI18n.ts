@@ -113,7 +113,15 @@ type TranslationKey =
   | "teacher.users.registered"
   | "teacher.users.members"
   | "teacher.users.course"
-  | "teacher.users.noGroups";
+  | "teacher.users.noGroups"
+  | "teacher.users.editGroup"
+  | "teacher.users.saveGroup"
+  | "teacher.users.cancel"
+  | "teacher.users.groupSaved"
+  | "teacher.users.groupName"
+  | "teacher.users.groupCourse"
+  | "teacher.users.groupStudents"
+  | "teacher.users.noCourse";
 
 const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
   uk: {
@@ -228,7 +236,15 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
     "teacher.users.registered": "Реєстрація",
     "teacher.users.members": "учнів",
     "teacher.users.course": "Курс",
-    "teacher.users.noGroups": "Активних груп поки що немає."
+    "teacher.users.noGroups": "Активних груп поки що немає.",
+    "teacher.users.editGroup": "Редагувати",
+    "teacher.users.saveGroup": "Зберегти групу",
+    "teacher.users.cancel": "Скасувати",
+    "teacher.users.groupSaved": "Групу оновлено.",
+    "teacher.users.groupName": "Назва групи",
+    "teacher.users.groupCourse": "Курс групи",
+    "teacher.users.groupStudents": "Учні групи",
+    "teacher.users.noCourse": "Без курсу"
   },
   ru: {
     "app.name": "SkillForge",
@@ -342,7 +358,15 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
     "teacher.users.registered": "Регистрация",
     "teacher.users.members": "учеников",
     "teacher.users.course": "Курс",
-    "teacher.users.noGroups": "Активных групп пока нет."
+    "teacher.users.noGroups": "Активных групп пока нет.",
+    "teacher.users.editGroup": "Редактировать",
+    "teacher.users.saveGroup": "Сохранить группу",
+    "teacher.users.cancel": "Отмена",
+    "teacher.users.groupSaved": "Группа обновлена.",
+    "teacher.users.groupName": "Название группы",
+    "teacher.users.groupCourse": "Курс группы",
+    "teacher.users.groupStudents": "Ученики группы",
+    "teacher.users.noCourse": "Без курса"
   }
 };
 

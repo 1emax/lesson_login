@@ -10,8 +10,9 @@
     "dev:api": "npm run start:dev -w @teach-platform/api",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "smoke": "npm run smoke:teacher-courses",
-    "smoke:teacher-courses": "playwright test e2e/teacher-courses.smoke.spec.ts"
+    "smoke": "playwright test e2e/*.smoke.spec.ts",
+    "smoke:teacher-courses": "playwright test e2e/teacher-courses.smoke.spec.ts",
+    "smoke:teacher-users": "playwright test e2e/teacher-users.smoke.spec.ts"
   },
   "engines": {
     "node": ">=20"

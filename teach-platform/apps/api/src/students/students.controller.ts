@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Param, Request, UseGuards, Body } from "@nestjs/common";
+import { Controller, Get, Post, Param, Request, UseGuards, Body, Patch } from "@nestjs/common";
 import { StudentsService } from "./students.service";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 
@@ -48,7 +48,14 @@ export class StudentsController {
   ) {
     return this.studentsService.createGroup(payload.name, payload.courseId, payload.studentIds);
   }
-}
 
+  @Patch("groups/:groupId")
+  updateGroup(
+    @Param("groupId") groupId: string,
+    @Body() payload: { name?: string; courseId?: string | null; studentIds?: string[] }
+  ) {
+    return this.studentsService.updateGroup(groupId, payload);
+  }
+}
 
 

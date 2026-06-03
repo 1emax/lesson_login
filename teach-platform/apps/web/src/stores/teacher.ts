@@ -141,6 +141,15 @@ export const useTeacherStore = defineStore('teacher', () => {
     }
   };
 
+  const updateGroup = async (groupId: string, payload: { name: string; courseId?: string | null; studentIds: string[] }) => {
+    try {
+      await api.patch(`/students/groups/${groupId}`, payload);
+    } catch (e) {
+      console.error('Failed to update group', e);
+      throw e;
+    }
+  };
+
   const approveUnlockRequest = async (requestId: string) => {
     try {
       await api.post(`/progress/approve/${requestId}`);
@@ -178,6 +187,7 @@ export const useTeacherStore = defineStore('teacher', () => {
     fetchStudents,
     createCourse,
     createGroup,
+    updateGroup,
     approveUnlockRequest,
     rejectUnlockRequest
   };

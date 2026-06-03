@@ -7,3 +7,5 @@ apps/*/dist/
 *.log
 .DS_Store
 pet-runs/
+test-results/
+playwright-report/
