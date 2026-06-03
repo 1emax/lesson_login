@@ -62,6 +62,30 @@ export class CoursesController {
     return this.coursesService.createCourse(payload);
   }
 
+  @Post(":courseId/themes")
+  createTheme(
+    @Param("courseId") courseId: string,
+    @Body() payload: { title: string }
+  ) {
+    return this.coursesService.createTheme(courseId, payload);
+  }
+
+  @Post("themes/:themeId/parts")
+  createPart(
+    @Param("themeId") themeId: string,
+    @Body() payload: { title: string }
+  ) {
+    return this.coursesService.createPart(themeId, payload);
+  }
+
+  @Post("parts/:partId/steps")
+  createStep(
+    @Param("partId") partId: string,
+    @Body() payload: { type?: StepType; contentJson?: string; exerciseJson?: string | null; published?: boolean }
+  ) {
+    return this.coursesService.createStep(partId, payload);
+  }
+
   @Patch(":courseId")
   updateCourse(
     @Param("courseId") courseId: string,

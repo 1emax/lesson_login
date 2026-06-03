@@ -74,6 +74,8 @@ const editorMode = ref<EditorMode>('guided');
 
 const courseForm = ref({ title: '', icon: '', description: '' });
 const partForm = ref({ title: '', stepsCount: 0 });
+const newThemeTitle = ref('');
+const newPartTitles = ref<Record<string, string>>({});
 const stepForm = ref({
   type: 'EXPLANATION' as StepType,
   contentJson: '{}',
@@ -354,6 +356,64 @@ const saveCourse = async () => {
   }
 };
 
+const createTheme = async () => {
+  if (!course.value || !newThemeTitle.value.trim()) return;
+  isSaving.value = true;
+  try {
+    const response = await api.post(`/courses/${course.value.id}/themes`, {
+      title: newThemeTitle.value
+    });
+    newThemeTitle.value = '';
+    await loadCourse();
+    const createdTheme = course.value?.themes.find(theme => theme.id === response.data.id);
+    selectedPartId.value = createdTheme?.parts[0]?.id || selectedPartId.value;
+    setMessage('Тему створено.');
+  } catch (createError) {
+    console.error(createError);
+    setError('Не вдалося створити тему.');
+  } finally {
+    isSaving.value = false;
+  }
+};
+
+const createPart = async (themeId: string) => {
+  const title = newPartTitles.value[themeId]?.trim();
+  if (!title) return;
+  isSaving.value = true;
+  try {
+    const response = await api.post(`/courses/themes/${themeId}/parts`, { title });
+    newPartTitles.value = { ...newPartTitles.value, [themeId]: '' };
+    await loadCourse();
+    selectedPartId.value = response.data.id;
+    setMessage('Частину створено.');
+  } catch (createError) {
+    console.error(createError);
+    setError('Не вдалося створити частину.');
+  } finally {
+    isSaving.value = false;
+  }
+};
+
+const createStep = async () => {
+  if (!selectedPartId.value) return;
+  isSaving.value = true;
+  try {
+    const response = await api.post(`/courses/parts/${selectedPartId.value}/steps`, {
+      type: 'EXPLANATION',
+      contentJson: JSON.stringify({ text: 'Новий крок' }, null, 2),
+      published: false
+    });
+    await loadPart();
+    selectedStepId.value = response.data.id;
+    setMessage('Крок створено.');
+  } catch (createError) {
+    console.error(createError);
+    setError('Не вдалося створити крок.');
+  } finally {
+    isSaving.value = false;
+  }
+};
+
 const savePart = async () => {
   if (!selectedPart.value) return;
   isSaving.value = true;
@@ -453,6 +513,29 @@ onMounted(loadCourses);
           Зберегти курс
         </BaseButton>
 
+        <div class="create-box mt-lg">
+          <div class="panel-title">Нова тема</div>
+          <input
+            v-model="newThemeTitle"
+            data-testid="new-theme-title"
+            class="editor-input"
+            type="text"
+            placeholder="Наприклад: Обʼєкти"
+            @keydown.enter.prevent="createTheme"
+          >
+          <BaseButton
+            data-testid="create-theme-button"
+            variant="secondary"
+            size="sm"
+            block
+            :isLoading="isSaving"
+            :disabled="!newThemeTitle.trim()"
+            @click="createTheme"
+          >
+            Додати тему
+          </BaseButton>
+        </div>
+
         <div class="parts-list mt-xl">
           <div class="panel-title">Частини</div>
           <div v-for="theme in course.themes" :key="theme.id" class="theme-block">
@@ -467,7 +550,28 @@ onMounted(loadCourses);
               <span>{{ part.title }}</span>
               <small>{{ part.stepsCount }} кроків</small>
             </button>
+            <div class="inline-create">
+              <input
+                v-model="newPartTitles[theme.id]"
+                :data-testid="`new-part-title-${theme.id}`"
+                class="editor-input"
+                type="text"
+                placeholder="Нова частина"
+                @keydown.enter.prevent="createPart(theme.id)"
+              >
+              <BaseButton
+                :data-testid="`create-part-button-${theme.id}`"
+                variant="ghost"
+                size="sm"
+                :isLoading="isSaving"
+                :disabled="!newPartTitles[theme.id]?.trim()"
+                @click="createPart(theme.id)"
+              >
+                Додати
+              </BaseButton>
+            </div>
           </div>
+          <div v-if="course.themes.length === 0" class="empty-state">Створіть першу тему курсу.</div>
         </div>
       </section>
 
@@ -485,7 +589,18 @@ onMounted(loadCourses);
           </BaseButton>
 
           <div class="steps-list mt-xl">
-            <div class="panel-title">Кроки</div>
+            <div class="section-title-row">
+              <div class="panel-title">Кроки</div>
+              <BaseButton
+                data-testid="create-step-button"
+                variant="secondary"
+                size="sm"
+                :isLoading="isSaving"
+                @click="createStep"
+              >
+                + Крок
+              </BaseButton>
+            </div>
             <button
               v-for="step in partSteps"
               :key="step.id"
@@ -784,6 +899,46 @@ onMounted(loadCourses);
   font-size: 0.75rem;
   font-weight: 700;
   margin-bottom: 0.4rem;
+}
+
+.create-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: rgba(6, 9, 15, 0.24);
+}
+
+.create-box .panel-title {
+  margin-bottom: 0;
+}
+
+.inline-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.45rem;
+  align-items: center;
+  margin-top: 0.45rem;
+}
+
+.inline-create .editor-input {
+  min-width: 0;
+  padding: 0.52rem 0.62rem;
+  font-size: 0.8rem;
+}
+
+.section-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.section-title-row .panel-title {
+  margin-bottom: 0;
 }
 
 .part-row,

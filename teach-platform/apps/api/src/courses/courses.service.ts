@@ -30,6 +30,13 @@ interface UpdatePartInput {
   stepsCount?: number;
 }
 
+interface CreateStepInput {
+  type?: StepType;
+  contentJson?: string;
+  exerciseJson?: string | null;
+  published?: boolean;
+}
+
 interface UpdateStepInput {
   type?: StepType;
   contentJson?: string;
@@ -346,6 +353,10 @@ export class CoursesService {
 
   async createCourse(payload: { title: string; icon?: string; description?: string }) {
     const { title, icon, description } = payload;
+    if (!title?.trim()) {
+      throw new BadRequestException('Course title is required');
+    }
+
     const id = 'c_' + title.toLowerCase().replace(/[^a-z0-9]/g, '_');
     return this.prisma.course.create({
       data: {
@@ -354,6 +365,88 @@ export class CoursesService {
         icon: icon || '📚',
         description: description || ''
       }
+    });
+  }
+
+  async createTheme(courseId: string, payload: { title: string }) {
+    const course = await this.prisma.course.findUnique({ where: { id: courseId } });
+    if (!course) throw new NotFoundException(`Course ${courseId} was not found`);
+
+    const title = payload.title?.trim();
+    if (!title) throw new BadRequestException('Theme title is required');
+
+    const lastTheme = await this.prisma.theme.findFirst({
+      where: { courseId },
+      orderBy: { order: 'desc' }
+    });
+
+    return this.prisma.theme.create({
+      data: {
+        courseId,
+        title,
+        order: (lastTheme?.order ?? 0) + 1
+      }
+    });
+  }
+
+  async createPart(themeId: string, payload: { title: string }) {
+    const theme = await this.prisma.theme.findUnique({ where: { id: themeId } });
+    if (!theme) throw new NotFoundException(`Theme ${themeId} was not found`);
+
+    const title = payload.title?.trim();
+    if (!title) throw new BadRequestException('Part title is required');
+
+    const lastPart = await this.prisma.coursePart.findFirst({
+      where: { themeId },
+      orderBy: { order: 'desc' }
+    });
+
+    return this.prisma.coursePart.create({
+      data: {
+        themeId,
+        title,
+        order: (lastPart?.order ?? 0) + 1,
+        stepsCount: 0
+      }
+    });
+  }
+
+  async createStep(partId: string, payload: CreateStepInput) {
+    const part = await this.prisma.coursePart.findUnique({ where: { id: partId } });
+    if (!part) throw new NotFoundException(`Part ${partId} was not found`);
+
+    const contentJson = payload.contentJson ?? JSON.stringify({ text: 'Новий крок' });
+    const exerciseJson = payload.exerciseJson ?? null;
+
+    this.assertJson(contentJson, 'contentJson');
+    if (exerciseJson) {
+      this.assertJson(exerciseJson, 'exerciseJson');
+    }
+
+    const lastStep = await this.prisma.step.findFirst({
+      where: { partId },
+      orderBy: { order: 'desc' }
+    });
+
+    return this.prisma.$transaction(async tx => {
+      const step = await tx.step.create({
+        data: {
+          partId,
+          order: (lastStep?.order ?? 0) + 1,
+          type: payload.type || StepType.EXPLANATION,
+          contentJson,
+          exerciseJson,
+          published: payload.published ?? false
+        }
+      });
+
+      const stepsCount = await tx.step.count({ where: { partId } });
+      await tx.coursePart.update({
+        where: { id: partId },
+        data: { stepsCount }
+      });
+
+      return step;
     });
   }
 

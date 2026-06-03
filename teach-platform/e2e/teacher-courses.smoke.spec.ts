@@ -27,6 +27,8 @@ test.describe('teacher course editor smoke', () => {
 
   test('teacher can edit a step with guided fields and see the saved JSON', async ({ page }) => {
     const marker = `Smoke constructor save ${Date.now()}`;
+    const themeTitle = `Smoke theme ${Date.now()}`;
+    const partTitle = `Smoke part ${Date.now()}`;
 
     await loginTeacher(page);
     await page.goto('/teacher/courses');
@@ -34,6 +36,21 @@ test.describe('teacher course editor smoke', () => {
     await expect(page.getByTestId('guided-mode-tab')).toBeVisible();
     await expect(page.getByText('Контент кроку')).toBeVisible();
     await expect(page.getByText('Практика')).toBeVisible();
+
+    await page.getByTestId('new-theme-title').fill(themeTitle);
+    await page.getByTestId('create-theme-button').click();
+    await expect(page.getByText('Тему створено.')).toBeVisible();
+    await expect(page.getByText(themeTitle)).toBeVisible();
+
+    const createdTheme = page.locator('.theme-block').filter({ hasText: themeTitle });
+    await createdTheme.getByPlaceholder('Нова частина').fill(partTitle);
+    await createdTheme.getByRole('button', { name: 'Додати' }).click();
+    await expect(page.getByText('Частину створено.')).toBeVisible();
+    await expect(page.getByRole('button', { name: new RegExp(partTitle) })).toBeVisible();
+
+    await page.getByTestId('create-step-button').click();
+    await expect(page.getByText('Крок створено.')).toBeVisible();
+    await expect(page.getByTestId('step-text-input')).toHaveValue('Новий крок');
 
     await page.getByTestId('step-text-input').fill(marker);
     await page.getByTestId('step-starter-code-input').fill('const smoke = true;\nconsole.log(smoke);');
@@ -45,6 +62,7 @@ test.describe('teacher course editor smoke', () => {
     await expect(page.getByTestId('exercise-json-input')).toHaveValue(/const smoke = true;/);
 
     await page.reload();
+    await page.getByRole('button', { name: new RegExp(partTitle) }).click();
     await expect(page.getByTestId('step-text-input')).toHaveValue(marker);
     await expect(page.getByTestId('step-starter-code-input')).toHaveValue('const smoke = true;\nconsole.log(smoke);');
   });
