@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SkillForge — редагування курсів і контенту.">
+  <title>SkillForge — Редактор курсу</title>
+  <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'</script>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* --- Course Editor specifics --- */
+    .editor-layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 0;
+      min-height: calc(100vh - var(--topbar-height));
+    }
+
+    /* LEFT: Tree sidebar */
+    .tree-sidebar {
+      background: var(--bg-secondary);
+      border-right: 1px solid var(--border);
+      padding: 1rem 0;
+      overflow-y: auto;
+      max-height: calc(100vh - var(--topbar-height));
+      position: sticky;
+      top: var(--topbar-height);
+    }
+    .tree-sidebar-header {
+      padding: 0 1rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 0.5rem;
+    }
+
+    /* Course list */
+    .course-tree-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.55rem 1rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all var(--transition);
+      color: var(--text-secondary);
+      border-left: 3px solid transparent;
+    }
+    .course-tree-item:hover { background: rgba(148,163,184,0.06); color: var(--text); }
+    .course-tree-item.active {
+      background: var(--accent-dim);
+      color: var(--accent-bright);
+      border-left-color: var(--accent);
+      font-weight: 600;
+    }
+    .course-tree-item .tree-icon { font-size: 1rem; flex-shrink: 0; }
+    .course-tree-item .tree-arrow { margin-left: auto; font-size: 0.65rem; color: var(--text-dim); }
+
+    /* Indented children */
+    .tree-children { padding-left: 0.75rem; }
+    .tree-children .course-tree-item { font-size: 0.8rem; padding: 0.4rem 1rem; }
+
+    .tree-separator {
+      height: 1px;
+      background: var(--border);
+      margin: 0.5rem 1rem;
+    }
+
+    /* Tree step type dots */
+    .step-type-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .step-type-dot.explanation { background: var(--accent); }
+    .step-type-dot.example { background: var(--success); }
+    .step-type-dot.practice { background: var(--warning); }
+    .step-type-dot.checkpoint { background: var(--error); }
+    .step-type-dot.gate { background: #a855f7; }
+
+    /* RIGHT: Editor panel */
+    .editor-panel {
+      padding: 1.5rem 2rem;
+      overflow-y: auto;
+      max-height: calc(100vh - var(--topbar-height));
+    }
+
+    .editor-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    /* Editor header with breadcrumb */
+    .editor-breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+    .editor-breadcrumb a { color: var(--text-secondary); }
+    .editor-breadcrumb a:hover { color: var(--accent-bright); }
+    .editor-breadcrumb .sep { color: var(--text-dim); }
+    .editor-breadcrumb .current { color: var(--text); font-weight: 600; }
+
+    /* Step editor */
+    .step-editor-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1.25rem;
+    }
+    .step-type-select {
+      display: flex;
+      gap: 0.25rem;
+      background: rgba(6,9,15,0.4);
+      border-radius: var(--radius-md);
+      padding: 3px;
+    }
+    .step-type-btn {
+      padding: 0.35rem 0.65rem;
+      font-size: 0.75rem;
+      border-radius: var(--radius-sm);
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .step-type-btn:hover { color: var(--text); }
+    .step-type-btn.active { background: var(--accent); color: white; font-weight: 600; }
+
+    /* Guided editor fields */
+    .guided-section {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin-bottom: 1rem;
+      overflow: hidden;
+    }
+    .guided-section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.65rem 1rem;
+      background: rgba(6,9,15,0.3);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .guided-section-header:hover { background: rgba(6,9,15,0.5); }
+    .guided-section-header h4 { font-size: 0.85rem; }
+    .guided-section-body { padding: 1rem; }
+
+    /* Code editor in guided mode */
+    .mini-code-editor {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+    .mini-code-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.4rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+    .mini-code-header .code-dots { display: flex; gap: 4px; }
+    .mini-code-header .code-dots span {
+      width: 8px; height: 8px; border-radius: 50%;
+    }
+    .mini-code-header .code-dots span:nth-child(1) { background: #ef4444; }
+    .mini-code-header .code-dots span:nth-child(2) { background: #fbbf24; }
+    .mini-code-header .code-dots span:nth-child(3) { background: #22c55e; }
+    .mini-code-editor textarea {
+      width: 100%; border: none;
+      background: var(--bg-code);
+      color: var(--text);
+      padding: 0.75rem;
+      font-family: 'JetBrains Mono', 'Fira Code', monospace;
+      font-size: 0.8rem;
+      min-height: 100px;
+      resize: vertical;
+    }
+    .mini-code-editor textarea:focus { box-shadow: none; }
+
+    /* Exercise builder */
+    .exercise-builder {
+      background: rgba(6,9,15,0.2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+    }
+    .assertion-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+    .assertion-row input { flex: 1; font-size: 0.85rem; height: 36px; }
+
+    /* Publish status */
+    .publish-toggle {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: var(--radius-md);
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .publish-toggle.draft {
+      background: var(--warning-dim);
+      border: 1px solid rgba(245,158,11,0.2);
+      color: var(--warning);
+    }
+    .publish-toggle.published {
+      background: var(--success-dim);
+      border: 1px solid rgba(34,197,94,0.2);
+      color: var(--success);
+    }
+
+    /* AI generate buttons */
+    .ai-action-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1rem;
+      background: linear-gradient(135deg, rgba(99,102,241,0.06), rgba(168,85,247,0.06));
+      border: 1px dashed rgba(129,140,248,0.2);
+      border-radius: var(--radius-md);
+      margin-bottom: 1rem;
+    }
+    .ai-action-bar span.ai-label {
+      font-size: 0.8rem;
+      color: var(--accent-bright);
+    }
+
+    /* JSON editor toggle */
+    .editor-mode-toggle {
+      display: flex;
+      gap: 0;
+      background: rgba(6,9,15,0.4);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+    }
+    .mode-btn {
+      padding: 0.3rem 0.6rem;
+      font-size: 0.75rem;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .mode-btn.active { background: var(--bg-card); color: var(--text); }
+
+    @media (max-width: 900px) {
+      .editor-layout { grid-template-columns: 1fr; }
+      .tree-sidebar { position: static; max-height: 300px; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- === TOP BAR === -->
+<nav class="topbar">
+  <div class="topbar-content">
+    <div class="flex items-center gap-md">
+      <a href="teacher-dashboard.html" class="btn btn-ghost btn-sm">← Головна</a>
+      <div class="logo">🎯 SkillForge</div>
+    </div>
+    <div class="topbar-nav">
+      <a class="nav-link" href="teacher-dashboard.html">Головна</a>
+      <a class="nav-link active" href="#">Курси</a>
+      <a class="nav-link" href="#">Учні</a>
+      <a class="nav-link" href="#">AI Генерація</a>
+    </div>
+    <div class="topbar-right">
+      <button class="theme-toggle" onclick="toggleTheme()" aria-label="Змінити тему"><span class="theme-icon">🌙</span></button>
+      <div class="dropdown" id="profileDropdown">
+        <button class="dropdown-trigger" onclick="toggleDropdown('profileDropdown')">
+          <div class="avatar avatar-sm" style="background: linear-gradient(135deg, #ec4899, #a855f7);">ІВ</div>
+          <span>Інна</span>
+          <span style="font-size:0.7rem">▾</span>
+        </button>
+        <div class="dropdown-menu">
+          <button class="dropdown-item">👤 Профіль</button>
+          <button class="dropdown-item">⚙️ Налаштування</button>
+          <div class="dropdown-separator"></div>
+          <button class="dropdown-item">🚪 Вийти</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- === EDITOR LAYOUT === -->
+<div class="editor-layout">
+
+  <!-- === LEFT: Tree Sidebar === -->
+  <div class="tree-sidebar">
+    <div class="tree-sidebar-header">
+      <div class="flex-between">
+        <h3 style="font-size: 0.95rem;">📚 Курси</h3>
+        <button class="btn btn-ghost btn-sm">+ Новий</button>
+      </div>
+    </div>
+
+    <!-- Course: Python -->
+    <div class="course-tree-item" onclick="toggleTree(this)">
+      <span class="tree-icon">🐍</span>
+      <span>Python</span>
+      <span class="tree-arrow">▾</span>
+    </div>
+    <div class="tree-children">
+      <!-- Theme: Змінні -->
+      <div class="course-tree-item" onclick="toggleTree(this)">
+        <span class="tree-icon">📖</span>
+        <span>Тема 1: Змінні</span>
+        <span class="badge badge-success" style="font-size:0.55rem; margin-left:auto;">✓</span>
+        <span class="tree-arrow">▸</span>
+      </div>
+
+      <!-- Theme: Функції -->
+      <div class="course-tree-item" onclick="toggleTree(this)">
+        <span class="tree-icon">📖</span>
+        <span>Тема 2: Функції</span>
+        <span class="badge badge-success" style="font-size:0.55rem; margin-left:auto;">✓</span>
+        <span class="tree-arrow">▸</span>
+      </div>
+
+      <!-- Theme: Об'єкти (active, expanded) -->
+      <div class="course-tree-item active" onclick="toggleTree(this)">
+        <span class="tree-icon">📖</span>
+        <span>Тема 3: Об'єкти</span>
+        <span class="tree-arrow">▾</span>
+      </div>
+      <div class="tree-children">
+        <div class="course-tree-item" style="color: var(--success);">
+          <span>✅</span>
+          <span>Ч.1: Що таке об'єкт</span>
+        </div>
+        <div class="course-tree-item active">
+          <span>📝</span>
+          <span>Ч.2: Створення об'єктів</span>
+        </div>
+        <div class="tree-children">
+          <div class="course-tree-item">
+            <span class="step-type-dot explanation"></span>
+            <span>Пояснення</span>
+            <span class="badge badge-success" style="font-size:0.5rem; margin-left:auto;">pub</span>
+          </div>
+          <div class="course-tree-item">
+            <span class="step-type-dot example"></span>
+            <span>Приклад: перший об'єкт</span>
+            <span class="badge badge-success" style="font-size:0.5rem; margin-left:auto;">pub</span>
+          </div>
+          <div class="course-tree-item active">
+            <span class="step-type-dot practice"></span>
+            <span>Практика: створи об'єкт</span>
+            <span class="badge badge-warning" style="font-size:0.5rem; margin-left:auto;">draft</span>
+          </div>
+          <div class="course-tree-item">
+            <span class="step-type-dot checkpoint"></span>
+            <span>Чекпоінт</span>
+            <span class="badge badge-warning" style="font-size:0.5rem; margin-left:auto;">draft</span>
+          </div>
+          <div class="course-tree-item">
+            <span class="step-type-dot gate"></span>
+            <span>Skill Gate: Змінні</span>
+            <span class="badge badge-warning" style="font-size:0.5rem; margin-left:auto;">draft</span>
+          </div>
+        </div>
+        <div class="course-tree-item">
+          <span>🔒</span>
+          <span>Ч.3: Читання полів</span>
+        </div>
+        <div class="course-tree-item">
+          <span>🔒</span>
+          <span>Ч.4: Зміна полів</span>
+        </div>
+        <div class="course-tree-item">
+          <span>🔒</span>
+          <span>Ч.5: Методи</span>
+        </div>
+      </div>
+
+      <!-- Theme: Цикли -->
+      <div class="course-tree-item" style="color: var(--text-dim);">
+        <span class="tree-icon">🔒</span>
+        <span>Тема 4: Цикли</span>
+        <span class="tree-arrow">▸</span>
+      </div>
+    </div>
+
+    <div class="tree-separator"></div>
+
+    <!-- Course: Web -->
+    <div class="course-tree-item">
+      <span class="tree-icon">🌐</span>
+      <span>Web Front-end</span>
+      <span class="tree-arrow">▸</span>
+    </div>
+  </div>
+
+  <!-- === RIGHT: Editor Panel === -->
+  <div class="editor-panel">
+
+    <!-- Breadcrumb -->
+    <div class="editor-breadcrumb">
+      <a href="#">Python</a>
+      <span class="sep">›</span>
+      <a href="#">Об'єкти</a>
+      <span class="sep">›</span>
+      <a href="#">Ч.2: Створення</a>
+      <span class="sep">›</span>
+      <span class="current">Крок 3: Практика</span>
+    </div>
+
+    <!-- AI Action Bar -->
+    <div class="ai-action-bar animate-fadeIn">
+      <span>🤖</span>
+      <span class="ai-label">AI може згенерувати контент для цього кроку</span>
+      <button class="btn btn-secondary btn-sm" style="margin-left: auto;">🤖 Згенерувати крок</button>
+      <button class="btn btn-ghost btn-sm">Згенерувати всю частину</button>
+    </div>
+
+    <!-- Step editor card -->
+    <div class="editor-card animate-slideUp">
+      <div class="step-editor-header">
+        <div>
+          <h2 style="font-size: 1.25rem; margin-bottom: 0.25rem;">Крок 3: Практика — створи об'єкт</h2>
+          <div class="flex items-center gap-sm">
+            <div class="publish-toggle draft">
+              <span>📝</span> Чернетка
+            </div>
+            <button class="btn btn-success btn-sm" style="font-size: 0.75rem;">📤 Опублікувати</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-md">
+          <div class="editor-mode-toggle">
+            <button class="mode-btn active">📋 Візуальний</button>
+            <button class="mode-btn">{ } JSON</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step type selector -->
+      <div class="form-group">
+        <label class="form-label text-xs">Тип кроку</label>
+        <div class="step-type-select">
+          <button class="step-type-btn">📖 Пояснення</button>
+          <button class="step-type-btn">▶️ Приклад</button>
+          <button class="step-type-btn active">💪 Практика</button>
+          <button class="step-type-btn">❓ Чекпоінт</button>
+          <button class="step-type-btn">🔑 Gate</button>
+          <button class="step-type-btn">🔧 Repair</button>
+        </div>
+      </div>
+
+      <!-- Guided editor: Content section -->
+      <div class="guided-section">
+        <div class="guided-section-header" onclick="toggleSection(this)">
+          <h4>📝 Умова завдання</h4>
+          <span class="text-xs text-muted">▾</span>
+        </div>
+        <div class="guided-section-body">
+          <div class="form-group">
+            <label class="form-label text-xs">Заголовок</label>
+            <input type="text" value="Створи об'єкт dog">
+          </div>
+          <div class="form-group">
+            <label class="form-label text-xs">Опис завдання</label>
+            <textarea rows="2">Створіть об'єкт dog з полями: name, age, breed (порода). Виведіть ім'я собаки через console.log.</textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Guided editor: Starter code -->
+      <div class="guided-section">
+        <div class="guided-section-header" onclick="toggleSection(this)">
+          <h4>💻 Стартовий код</h4>
+          <span class="text-xs text-muted">▾</span>
+        </div>
+        <div class="guided-section-body">
+          <div class="mini-code-editor">
+            <div class="mini-code-header">
+              <div class="code-dots"><span></span><span></span><span></span></div>
+              <span>script.js</span>
+            </div>
+            <textarea spellcheck="false">// Створіть об'єкт dog з полями:
+// name, age, breed (порода)
+
+const dog = {
+  
+};
+
+console.log(dog.name);</textarea>
+          </div>
+          <div class="flex items-center gap-sm mt-sm">
+            <label class="form-label text-xs" style="margin:0;">Тип:</label>
+            <span class="badge badge-muted" style="font-size:0.65rem;">workspace</span>
+            <select style="width: auto; min-width: 120px; font-size: 0.75rem; height: 28px; padding: 0 0.5rem;">
+              <option>workspace</option>
+              <option>runnable</option>
+              <option>broken-example</option>
+              <option>idea-sketch</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Guided editor: Exercise checking -->
+      <div class="guided-section">
+        <div class="guided-section-header" onclick="toggleSection(this)">
+          <h4>✅ Перевірка (Exercise)</h4>
+          <span class="text-xs text-muted">▾</span>
+        </div>
+        <div class="guided-section-body">
+          <div class="exercise-builder">
+            <label class="form-label text-xs">Очікуваний вивід (expectedOutput)</label>
+            <div class="form-group">
+              <input type="text" value="Бєлка" placeholder="Що повинен вивести console.log">
+            </div>
+
+            <label class="form-label text-xs">Assertions (перевірки в коді)</label>
+            <div class="assertion-row">
+              <select style="width: 120px; font-size: 0.8rem; height: 36px;">
+                <option>contains</option>
+                <option selected>includes</option>
+                <option>equals</option>
+                <option>regex</option>
+              </select>
+              <input type="text" value="dog" placeholder="Що перевіряти">
+              <button class="btn btn-ghost btn-icon-sm">🗑</button>
+            </div>
+            <div class="assertion-row">
+              <select style="width: 120px; font-size: 0.8rem; height: 36px;">
+                <option selected>contains</option>
+                <option>includes</option>
+              </select>
+              <input type="text" value="name:" placeholder="Що перевіряти">
+              <button class="btn btn-ghost btn-icon-sm">🗑</button>
+            </div>
+            <div class="assertion-row">
+              <select style="width: 120px; font-size: 0.8rem; height: 36px;">
+                <option selected>contains</option>
+              </select>
+              <input type="text" value="breed:" placeholder="Що перевіряти">
+              <button class="btn btn-ghost btn-icon-sm">🗑</button>
+            </div>
+            <button class="btn btn-ghost btn-sm mt-sm">+ Додати перевірку</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Guided editor: Hints -->
+      <div class="guided-section">
+        <div class="guided-section-header" onclick="toggleSection(this)">
+          <h4>💡 Підказки</h4>
+          <span class="text-xs text-muted">▸</span>
+        </div>
+        <div class="guided-section-body" style="display: none;">
+          <div class="form-group">
+            <label class="form-label text-xs">Підказка 1</label>
+            <textarea rows="2">Об'єкт створюється так: const dog = { }. Всередині дужок пишемо поля через кому: name: "Бєлка", age: 5</textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label text-xs">Підказка 2</label>
+            <textarea rows="2">Не забудь кому між полями! Після кожного поля (крім останнього) ставимо кому.</textarea>
+          </div>
+          <button class="btn btn-ghost btn-sm">+ Додати підказку</button>
+        </div>
+      </div>
+
+      <!-- Guided editor: Solution -->
+      <div class="guided-section">
+        <div class="guided-section-header" onclick="toggleSection(this)">
+          <h4>🔑 Розв'язок</h4>
+          <span class="text-xs text-muted">▸</span>
+        </div>
+        <div class="guided-section-body" style="display: none;">
+          <div class="mini-code-editor">
+            <div class="mini-code-header">
+              <div class="code-dots"><span></span><span></span><span></span></div>
+              <span>solution.js</span>
+            </div>
+            <textarea spellcheck="false">const dog = {
+  name: "Бєлка",
+  age: 5,
+  breed: "лабрадор"
+};
+
+console.log(dog.name);</textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Attempt limits -->
+      <div class="flex gap-lg mt-lg">
+        <div class="form-group" style="flex:1;">
+          <label class="form-label text-xs">Макс. спроб</label>
+          <input type="number" value="5" min="1" max="20" style="width: 100px;">
+        </div>
+        <div class="form-group" style="flex:1;">
+          <label class="form-label text-xs">Складність</label>
+          <select style="width: 160px;">
+            <option>1 — Впізнати</option>
+            <option>2 — Передбачити</option>
+            <option>3 — Заповнити</option>
+            <option selected>4 — Змінити</option>
+            <option>5 — Виправити</option>
+            <option>6 — Відтворити</option>
+            <option>7 — Перенести</option>
+            <option>8 — Пояснити</option>
+          </select>
+        </div>
+        <div class="form-group" style="flex:1;">
+          <label class="form-label text-xs">Шар завдання</label>
+          <select style="width: 120px;">
+            <option>Layer A</option>
+            <option selected>Layer B</option>
+            <option>Layer C</option>
+          </select>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Save / actions -->
+    <div class="editor-card animate-slideUp" style="padding: 1rem 1.5rem;">
+      <div class="flex-between">
+        <div class="flex gap-sm">
+          <button class="btn btn-ghost btn-sm">🗑 Видалити крок</button>
+          <button class="btn btn-ghost btn-sm">📋 Дублювати</button>
+          <button class="btn btn-ghost btn-sm">↕️ Перемістити</button>
+        </div>
+        <div class="flex gap-sm">
+          <button class="btn btn-ghost">Скасувати</button>
+          <button class="btn btn-primary">💾 Зберегти</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  function toggleDropdown(id) {
+    document.getElementById(id).querySelector('.dropdown-menu').classList.toggle('open');
+  }
+  document.addEventListener('click', e => {
+    document.querySelectorAll('.dropdown-menu.open').forEach(m => {
+      if (!m.closest('.dropdown').contains(e.target)) m.classList.remove('open');
+    });
+  });
+  function toggleTheme() {
+    const h = document.documentElement;
+    const n = h.dataset.theme === 'dark' ? 'light' : 'dark';
+    h.dataset.theme = n; localStorage.setItem('theme', n); updateThemeIcons();
+  }
+  function updateThemeIcons() {
+    const d = document.documentElement.dataset.theme === 'dark';
+    document.querySelectorAll('.theme-icon').forEach(e => e.textContent = d ? '🌙' : '☀️');
+  }
+  updateThemeIcons();
+
+  function toggleTree(el) {
+    const children = el.nextElementSibling;
+    if (children && children.classList.contains('tree-children')) {
+      children.style.display = children.style.display === 'none' ? 'block' : 'none';
+      const arrow = el.querySelector('.tree-arrow');
+      if (arrow) arrow.textContent = children.style.display === 'none' ? '▸' : '▾';
+    }
+  }
+
+  function toggleSection(header) {
+    const body = header.nextElementSibling;
+    if (body && body.classList.contains('guided-section-body')) {
+      body.style.display = body.style.display === 'none' ? 'block' : 'none';
+      header.querySelector('.text-xs').textContent = body.style.display === 'none' ? '▸' : '▾';
+    }
+  }
+</script>
+</body>
+</html>

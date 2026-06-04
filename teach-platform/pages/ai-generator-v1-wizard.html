@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SkillForge — AI генерація контенту курсу.">
+  <title>SkillForge — AI Генерація контенту</title>
+  <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'</script>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* --- AI Generator: Wizard variant --- */
+    .wizard-steps {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      margin-bottom: 2rem;
+      padding: 0 2rem;
+    }
+    .wizard-step {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      transition: all var(--transition);
+    }
+    .wizard-step.active { color: var(--accent-bright); font-weight: 600; }
+    .wizard-step.done { color: var(--success); }
+    .wizard-step .step-num {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem; font-weight: 700;
+      border: 2px solid var(--border);
+      transition: all var(--transition);
+    }
+    .wizard-step.active .step-num {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: var(--accent-bright);
+    }
+    .wizard-step.done .step-num {
+      border-color: var(--success);
+      background: var(--success-dim);
+      color: var(--success);
+    }
+    .wizard-connector {
+      width: 48px; height: 2px;
+      background: var(--border);
+      margin: 0 0.5rem;
+    }
+    .wizard-connector.done { background: var(--success); }
+
+    .gen-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.75rem;
+      margin-bottom: 1.5rem;
+    }
+
+    /* Input section */
+    .gen-input-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    .gen-input-grid .full-width { grid-column: 1 / -1; }
+
+    /* AI output section */
+    .ai-result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.25rem;
+    }
+    .ai-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.3rem 0.65rem;
+      background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(168,85,247,0.15));
+      border: 1px solid rgba(129,140,248,0.2);
+      border-radius: var(--radius-full);
+      font-size: 0.75rem;
+      color: var(--accent-bright);
+    }
+
+    /* Generated theme structure item */
+    .gen-part-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.25rem;
+      margin-bottom: 0.75rem;
+      background: rgba(6,9,15,0.3);
+      transition: all var(--transition);
+      cursor: default;
+    }
+    .gen-part-item:hover {
+      border-color: var(--border-hover);
+    }
+    .gen-part-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 0.5rem;
+    }
+    .gen-part-num {
+      width: 24px; height: 24px;
+      background: var(--accent-dim);
+      color: var(--accent-bright);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.7rem; font-weight: 700;
+      flex-shrink: 0;
+    }
+    .gen-part-title { flex: 1; margin-left: 0.75rem; }
+    .gen-part-title h4 { font-size: 0.9rem; margin-bottom: 0.15rem; }
+    .gen-part-meta {
+      display: flex; gap: 0.5rem;
+      font-size: 0.75rem;
+    }
+    .gen-part-actions {
+      display: flex; gap: 0.25rem;
+    }
+    .gen-part-concepts {
+      display: flex; gap: 0.35rem; flex-wrap: wrap;
+      margin-top: 0.5rem;
+    }
+    .concept-tag {
+      font-size: 0.7rem;
+      padding: 0.15rem 0.45rem;
+      border-radius: var(--radius-full);
+      background: var(--accent-dim);
+      color: var(--accent-bright);
+      border: 1px solid rgba(129,140,248,0.15);
+    }
+    .concept-tag.review {
+      background: var(--warning-dim);
+      color: var(--warning);
+      border-color: rgba(245,158,11,0.15);
+    }
+
+    /* Regeneration comment */
+    .regen-panel {
+      background: rgba(6,9,15,0.4);
+      border: 1px dashed var(--border-accent);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      margin-top: 1rem;
+    }
+    .regen-panel textarea {
+      min-height: 60px;
+      margin-bottom: 0.75rem;
+    }
+
+    /* Loading / generating state */
+    .generating-state {
+      text-align: center;
+      padding: 3rem 1rem;
+    }
+    .generating-spinner {
+      width: 48px; height: 48px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 1rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Bottom action bar */
+    .gen-bottombar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(6,9,15,0.95);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 0.75rem 1.5rem;
+      z-index: 50;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    @media (max-width: 768px) {
+      .gen-input-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- === TOP BAR === -->
+<nav class="topbar">
+  <div class="topbar-content">
+    <div class="flex items-center gap-md">
+      <a href="teacher-dashboard.html" class="btn btn-ghost btn-sm">← Головна</a>
+      <div class="logo">🎯 SkillForge</div>
+    </div>
+    <div class="topbar-nav">
+      <a class="nav-link" href="teacher-dashboard.html">Головна</a>
+      <a class="nav-link active" href="#">AI Генерація</a>
+      <a class="nav-link" href="#">Курси</a>
+    </div>
+    <div class="topbar-right">
+      <button class="theme-toggle" onclick="toggleTheme()" aria-label="Змінити тему"><span class="theme-icon">🌙</span></button>
+      <div class="dropdown" id="profileDropdown">
+        <button class="dropdown-trigger" onclick="toggleDropdown('profileDropdown')">
+          <div class="avatar avatar-sm" style="background: linear-gradient(135deg, #ec4899, #a855f7);">ІВ</div>
+          <span>Інна</span>
+          <span style="font-size:0.7rem">▾</span>
+        </button>
+        <div class="dropdown-menu">
+          <button class="dropdown-item">👤 Профіль</button>
+          <button class="dropdown-item">⚙️ Налаштування</button>
+          <div class="dropdown-separator"></div>
+          <button class="dropdown-item">🚪 Вийти</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- === MAIN CONTENT === -->
+<main class="page-content" style="padding-bottom: 80px;">
+  <div class="container" style="max-width: 860px;">
+
+    <h1 class="mb-sm animate-fadeIn">🤖 AI Генерація контенту</h1>
+    <p class="text-secondary mb-lg animate-fadeIn">Крок за кроком: тема → структура → контент частин</p>
+
+    <!-- === WIZARD STEPS === -->
+    <div class="wizard-steps animate-slideUp">
+      <div class="wizard-step done">
+        <span class="step-num">✓</span>
+        <span>Тема</span>
+      </div>
+      <div class="wizard-connector done"></div>
+      <div class="wizard-step active">
+        <span class="step-num">2</span>
+        <span>Структура</span>
+      </div>
+      <div class="wizard-connector"></div>
+      <div class="wizard-step">
+        <span class="step-num">3</span>
+        <span>Контент частин</span>
+      </div>
+      <div class="wizard-connector"></div>
+      <div class="wizard-step">
+        <span class="step-num">4</span>
+        <span>Публікація</span>
+      </div>
+    </div>
+
+    <!-- === STEP 1: SCOPE INPUT (collapsed, done) === -->
+    <div class="gen-card animate-slideUp" style="opacity: 0.6;">
+      <div class="flex-between">
+        <div class="flex items-center gap-sm">
+          <span style="color: var(--success); font-size: 1.1rem;">✅</span>
+          <div>
+            <h3 style="font-size: 1rem;">Крок 1: Опис теми</h3>
+            <p class="text-sm text-muted">Python → Об'єкти • Рівень: початковий</p>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-sm">Змінити</button>
+      </div>
+    </div>
+
+    <!-- === STEP 2: AI PROPOSED STRUCTURE (active) === -->
+    <div class="gen-card animate-slideUp">
+      <div class="ai-result-header">
+        <div>
+          <h2 style="font-size: 1.15rem;">Крок 2: Структура теми</h2>
+          <p class="text-sm text-muted">AI запропонував 5 частин — перевір і відредагуй</p>
+        </div>
+        <div class="flex items-center gap-sm">
+          <span class="ai-badge">🤖 Gemini 2.5 Flash • P-01 v2</span>
+          <button class="btn btn-secondary btn-sm">🔄 Перегенерувати все</button>
+        </div>
+      </div>
+
+      <!-- Part 1 -->
+      <div class="gen-part-item animate-slideUp stagger-1">
+        <div class="gen-part-header">
+          <div class="flex items-start">
+            <span class="gen-part-num">1</span>
+            <div class="gen-part-title">
+              <h4>Що таке об'єкт</h4>
+              <div class="gen-part-meta">
+                <span class="badge badge-accent">5 кроків</span>
+                <span class="badge badge-muted">~15 хв</span>
+                <span class="text-muted">пояснення → приклад → практика A → чекпоінт → практика B</span>
+              </div>
+            </div>
+          </div>
+          <div class="gen-part-actions">
+            <button class="btn btn-ghost btn-icon-sm" data-tooltip="Прийняти">✅</button>
+            <button class="btn btn-ghost btn-icon-sm" data-tooltip="Редагувати">✏️</button>
+            <button class="btn btn-ghost btn-icon-sm" data-tooltip="Перегенерувати">🔄</button>
+            <button class="btn btn-ghost btn-icon-sm" data-tooltip="Видалити">🗑</button>
+          </div>
+        </div>
+        <p class="text-sm text-secondary">Метафора «цифрова візитка». Навіщо потрібні об'єкти замість окремих змінних. Перегляд синтаксису { key: value }.</p>
+        <div class="gen-part-concepts">
+          <span class="concept-tag">🆕 об'єкт</span>
+          <span class="concept-tag">🆕 ключ:значення</span>
+          <span class="concept-tag review">🔁 змінна</span>
+          <span class="concept-tag review">🔁 рядок</span>
+        </div>
+      </div>
+
+      <!-- Part 2 -->
+      <div class="gen-part-item animate-slideUp stagger-2">
+        <div class="gen-part-header">
+          <div class="flex items-start">
+            <span class="gen-part-num">2</span>
+            <div class="gen-part-title">
+              <h4>Створення об'єктів</h4>
+              <div class="gen-part-meta">
+                <span class="badge badge-accent">7 кроків</span>
+                <span class="badge badge-muted">~20 хв</span>
+                <span class="text-muted">пояснення → приклад → gate → практика A → B → чекпоінт → C</span>
+              </div>
+            </div>
+          </div>
+          <div class="gen-part-actions">
+            <button class="btn btn-ghost btn-icon-sm">✅</button>
+            <button class="btn btn-ghost btn-icon-sm">✏️</button>
+            <button class="btn btn-ghost btn-icon-sm">🔄</button>
+            <button class="btn btn-ghost btn-icon-sm">🗑</button>
+          </div>
+        </div>
+        <p class="text-sm text-secondary">Практика створення об'єктів з різними типами полів. Правила коми. Кілька об'єктів в одній програмі.</p>
+        <div class="gen-part-concepts">
+          <span class="concept-tag">🆕 const = { }</span>
+          <span class="concept-tag">🆕 кома між полями</span>
+          <span class="concept-tag review">🔁 об'єкт</span>
+        </div>
+      </div>
+
+      <!-- Part 3 -->
+      <div class="gen-part-item animate-slideUp stagger-3">
+        <div class="gen-part-header">
+          <div class="flex items-start">
+            <span class="gen-part-num">3</span>
+            <div class="gen-part-title">
+              <h4>Читання полів</h4>
+              <div class="gen-part-meta">
+                <span class="badge badge-accent">6 кроків</span>
+                <span class="badge badge-muted">~18 хв</span>
+              </div>
+            </div>
+          </div>
+          <div class="gen-part-actions">
+            <button class="btn btn-ghost btn-icon-sm">✅</button>
+            <button class="btn btn-ghost btn-icon-sm">✏️</button>
+            <button class="btn btn-ghost btn-icon-sm">🔄</button>
+            <button class="btn btn-ghost btn-icon-sm">🗑</button>
+          </div>
+        </div>
+        <p class="text-sm text-secondary">Точковий запис object.field. Різниця між ключем і значенням. Що повертає неіснуюче поле.</p>
+        <div class="gen-part-concepts">
+          <span class="concept-tag">🆕 obj.field</span>
+          <span class="concept-tag">🆕 undefined</span>
+        </div>
+      </div>
+
+      <!-- Part 4 -->
+      <div class="gen-part-item animate-slideUp stagger-4">
+        <div class="gen-part-header">
+          <div class="flex items-start">
+            <span class="gen-part-num">4</span>
+            <div class="gen-part-title">
+              <h4>Зміна полів</h4>
+              <div class="gen-part-meta">
+                <span class="badge badge-accent">5 кроків</span>
+                <span class="badge badge-muted">~15 хв</span>
+              </div>
+            </div>
+          </div>
+          <div class="gen-part-actions">
+            <button class="btn btn-ghost btn-icon-sm">✅</button>
+            <button class="btn btn-ghost btn-icon-sm">✏️</button>
+            <button class="btn btn-ghost btn-icon-sm">🔄</button>
+            <button class="btn btn-ghost btn-icon-sm">🗑</button>
+          </div>
+        </div>
+        <p class="text-sm text-secondary">Зміна значень через obj.field = newValue. Додавання нових полів. Видалення полів.</p>
+      </div>
+
+      <!-- Part 5 -->
+      <div class="gen-part-item animate-slideUp stagger-5">
+        <div class="gen-part-header">
+          <div class="flex items-start">
+            <span class="gen-part-num">5</span>
+            <div class="gen-part-title">
+              <h4>Методи об'єкта</h4>
+              <div class="gen-part-meta">
+                <span class="badge badge-accent">6 кроків</span>
+                <span class="badge badge-muted">~20 хв</span>
+              </div>
+            </div>
+          </div>
+          <div class="gen-part-actions">
+            <button class="btn btn-ghost btn-icon-sm">✅</button>
+            <button class="btn btn-ghost btn-icon-sm">✏️</button>
+            <button class="btn btn-ghost btn-icon-sm">🔄</button>
+            <button class="btn btn-ghost btn-icon-sm">🗑</button>
+          </div>
+        </div>
+        <p class="text-sm text-secondary">Функція як значення поля. this всередині методу. Виклик методу через obj.method().</p>
+        <div class="gen-part-concepts">
+          <span class="concept-tag">🆕 метод</span>
+          <span class="concept-tag">🆕 this</span>
+          <span class="concept-tag review">🔁 функція</span>
+        </div>
+      </div>
+
+      <!-- Reorder / Add -->
+      <div class="flex-between mt-md">
+        <button class="btn btn-ghost btn-sm">+ Додати частину</button>
+        <span class="text-xs text-muted">Перетягніть для зміни порядку</span>
+      </div>
+
+      <!-- Regeneration with comments -->
+      <div class="regen-panel">
+        <label class="form-label text-sm">💬 Коментар для перегенерації (необов'язково)</label>
+        <textarea placeholder="Напр: «Розбий Частину 2 на дві менших», «Додай більше про масив об'єктів», «Рівень занадто високий для цієї групи»..."></textarea>
+        <div class="flex gap-sm">
+          <button class="btn btn-secondary btn-sm">🔄 Перегенерувати з коментарем</button>
+          <span class="text-xs text-muted" style="align-self: center;">Безлімітні перегенерації</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- === GENERATION INFO === -->
+    <div class="gen-card animate-slideUp" style="padding: 1rem 1.5rem;">
+      <div class="flex-between" style="font-size: 0.8rem; color: var(--text-muted);">
+        <div class="flex gap-lg">
+          <span>🤖 Prompt: P-01 v2</span>
+          <span>Модель: Gemini 2.5 Flash</span>
+          <span>Токени: 892</span>
+        </div>
+        <a href="ai-analytics.html" class="text-accent">📊 Аналітика →</a>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- === BOTTOM BAR === -->
+<div class="gen-bottombar">
+  <div class="text-sm text-secondary">
+    5 частин • ~88 хвилин контенту • 0 прийнятих
+  </div>
+  <div class="flex gap-sm">
+    <button class="btn btn-ghost">← Змінити тему</button>
+    <button class="btn btn-primary">Прийняти структуру та генерувати контент →</button>
+  </div>
+</div>
+
+<script>
+  function toggleDropdown(id) {
+    document.getElementById(id).querySelector('.dropdown-menu').classList.toggle('open');
+  }
+  document.addEventListener('click', e => {
+    document.querySelectorAll('.dropdown-menu.open').forEach(m => {
+      if (!m.closest('.dropdown').contains(e.target)) m.classList.remove('open');
+    });
+  });
+  function toggleTheme() {
+    const h = document.documentElement;
+    const n = h.dataset.theme === 'dark' ? 'light' : 'dark';
+    h.dataset.theme = n; localStorage.setItem('theme', n); updateThemeIcons();
+  }
+  function updateThemeIcons() {
+    const d = document.documentElement.dataset.theme === 'dark';
+    document.querySelectorAll('.theme-icon').forEach(e => e.textContent = d ? '🌙' : '☀️');
+  }
+  updateThemeIcons();
+</script>
+</body>
+</html>

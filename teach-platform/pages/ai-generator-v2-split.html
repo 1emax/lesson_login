@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SkillForge — AI генерація контенту курсу (split view).">
+  <title>SkillForge — AI Генерація контенту</title>
+  <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'</script>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* --- AI Generator V2: Split layout --- */
+    .aig-layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    /* LEFT: Input panel */
+    .aig-input {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      position: sticky;
+      top: calc(var(--topbar-height) + 1.5rem);
+    }
+    .aig-input h3 { font-size: 1rem; margin-bottom: 1.25rem; }
+
+    .course-selector {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.75rem;
+      background: rgba(6,9,15,0.4);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin-bottom: 1rem;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .course-selector:hover { border-color: var(--border-hover); }
+    .course-selector .cs-icon {
+      font-size: 1.75rem;
+      width: 44px; height: 44px;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--accent-dim);
+      border-radius: var(--radius-sm);
+      flex-shrink: 0;
+    }
+    .course-selector .cs-info { flex: 1; }
+    .course-selector .cs-info h4 { font-size: 0.9rem; margin-bottom: 0.1rem; }
+    .course-selector .cs-info span { font-size: 0.75rem; color: var(--text-muted); }
+
+    .existing-themes {
+      margin-top: 1rem;
+    }
+    .existing-theme {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0.6rem;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      transition: all var(--transition);
+    }
+    .existing-theme:hover { background: rgba(148,163,184,0.06); }
+    .existing-theme .et-status { font-size: 0.85rem; }
+    .existing-theme.generated { color: var(--success); }
+
+    .model-selector {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      background: linear-gradient(135deg, rgba(99,102,241,0.08), rgba(168,85,247,0.08));
+      border: 1px solid rgba(129,140,248,0.15);
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      color: var(--accent-bright);
+      margin-top: 1rem;
+    }
+    .model-selector select {
+      background: transparent;
+      border: none;
+      color: var(--accent-bright);
+      font-size: 0.8rem;
+      padding: 0; min-width: 0; width: auto;
+      background-image: none; padding-right: 0;
+    }
+    .model-selector select:focus { box-shadow: none; }
+
+    /* RIGHT: Output / Generation area */
+    .aig-output {
+      min-height: calc(100vh - var(--topbar-height) - 4rem);
+    }
+
+    .aig-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    /* Tab switcher: Тема / Частини / Кроки */
+    .gen-tabs {
+      display: flex;
+      gap: 0;
+      background: rgba(6,9,15,0.4);
+      border-radius: var(--radius-md);
+      padding: 3px;
+      margin-bottom: 1.5rem;
+    }
+    .gen-tab {
+      flex: 1;
+      padding: 0.55rem 0.75rem;
+      text-align: center;
+      font-size: 0.85rem;
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all var(--transition);
+      border: none;
+      background: transparent;
+    }
+    .gen-tab:hover { color: var(--text); }
+    .gen-tab.active {
+      background: var(--accent);
+      color: white;
+      font-weight: 600;
+    }
+
+    /* Part content preview */
+    .part-preview {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      margin-bottom: 0.75rem;
+    }
+    .part-preview-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem 1rem;
+      background: rgba(6,9,15,0.4);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .part-preview-header:hover { background: rgba(6,9,15,0.6); }
+    .part-preview-body {
+      padding: 1rem;
+    }
+
+    /* Step preview */
+    .step-preview {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      padding: 0.6rem 0.5rem;
+      border-radius: var(--radius-sm);
+      transition: all var(--transition);
+    }
+    .step-preview:hover { background: rgba(148,163,184,0.04); }
+    .step-type-icon {
+      width: 24px; height: 24px;
+      border-radius: var(--radius-sm);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.7rem;
+      flex-shrink: 0;
+    }
+    .step-type-icon.explanation { background: var(--accent-dim); }
+    .step-type-icon.example { background: var(--success-dim); }
+    .step-type-icon.practice { background: var(--warning-dim); }
+    .step-type-icon.checkpoint { background: var(--error-dim); }
+    .step-type-icon.gate { background: rgba(168,85,247,0.15); }
+    .step-preview-info { flex: 1; }
+    .step-preview-info h5 { font-size: 0.85rem; margin-bottom: 0.1rem; }
+    .step-preview-info p { font-size: 0.75rem; color: var(--text-muted); margin: 0; }
+
+    /* Status indicators */
+    .gen-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.75rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: var(--radius-full);
+    }
+    .gen-status.draft { background: var(--warning-dim); color: var(--warning); }
+    .gen-status.accepted { background: var(--success-dim); color: var(--success); }
+    .gen-status.generating { background: var(--accent-dim); color: var(--accent-bright); }
+
+    .ai-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.3rem 0.65rem;
+      background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(168,85,247,0.15));
+      border: 1px solid rgba(129,140,248,0.2);
+      border-radius: var(--radius-full);
+      font-size: 0.75rem;
+      color: var(--accent-bright);
+    }
+
+    /* Comment / regenerate */
+    .regen-inline {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+    .regen-inline input {
+      flex: 1;
+      height: 36px;
+      font-size: 0.85rem;
+    }
+
+    /* Action summary */
+    .action-summary {
+      display: flex;
+      gap: 1.5rem;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+    .action-summary .as-item {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    @media (max-width: 900px) {
+      .aig-layout { grid-template-columns: 1fr; }
+      .aig-input { position: static; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- === TOP BAR === -->
+<nav class="topbar">
+  <div class="topbar-content">
+    <div class="flex items-center gap-md">
+      <a href="teacher-dashboard.html" class="btn btn-ghost btn-sm">← Головна</a>
+      <div class="logo">🎯 SkillForge</div>
+    </div>
+    <div class="topbar-nav">
+      <a class="nav-link" href="teacher-dashboard.html">Головна</a>
+      <a class="nav-link active" href="#">AI Генерація</a>
+      <a class="nav-link" href="#">Курси</a>
+    </div>
+    <div class="topbar-right">
+      <button class="theme-toggle" onclick="toggleTheme()" aria-label="Змінити тему"><span class="theme-icon">🌙</span></button>
+      <div class="dropdown" id="profileDropdown">
+        <button class="dropdown-trigger" onclick="toggleDropdown('profileDropdown')">
+          <div class="avatar avatar-sm" style="background: linear-gradient(135deg, #ec4899, #a855f7);">ІВ</div>
+          <span>Інна</span>
+          <span style="font-size:0.7rem">▾</span>
+        </button>
+        <div class="dropdown-menu">
+          <button class="dropdown-item">👤 Профіль</button>
+          <button class="dropdown-item">⚙️ Налаштування</button>
+          <div class="dropdown-separator"></div>
+          <button class="dropdown-item">🚪 Вийти</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- === MAIN CONTENT === -->
+<main class="page-content">
+  <div class="container-wide">
+
+    <h1 class="mb-sm animate-fadeIn">🤖 AI Генерація контенту</h1>
+    <p class="text-secondary mb-lg animate-fadeIn">Опиши тему — AI створить структуру і контент</p>
+
+    <div class="aig-layout">
+
+      <!-- === LEFT: Input/Config panel === -->
+      <div class="aig-input animate-slideUp">
+        <h3>📋 Параметри</h3>
+
+        <!-- Course selector -->
+        <label class="form-label text-xs">Курс</label>
+        <div class="course-selector">
+          <div class="cs-icon">🐍</div>
+          <div class="cs-info">
+            <h4>Python</h4>
+            <span>4 теми • 15 частин</span>
+          </div>
+          <span class="text-muted">▾</span>
+        </div>
+
+        <!-- Theme name -->
+        <div class="form-group">
+          <label class="form-label text-xs">Назва нової теми</label>
+          <input type="text" value="Об'єкти" placeholder="Напр: Цикли, Функції, DOM...">
+        </div>
+
+        <!-- Description / scope -->
+        <div class="form-group">
+          <label class="form-label text-xs">Що повинна покрити тема</label>
+          <textarea rows="3" placeholder="Напр: створення об'єктів, читання/зміна полів, методи, this, масив об'єктів...">створення об'єктів, читання полів, зміна полів, методи, this, масив об'єктів</textarea>
+        </div>
+
+        <!-- Level -->
+        <div class="form-group">
+          <label class="form-label text-xs">Рівень учнів</label>
+          <select>
+            <option>Початковий (перші 2-3 місяці)</option>
+            <option selected>Базовий (знає змінні, функції)</option>
+            <option>Середній (впевнений у основах)</option>
+          </select>
+        </div>
+
+        <!-- Teacher notes -->
+        <div class="form-group">
+          <label class="form-label text-xs">Примітки для AI (необов'язково)</label>
+          <textarea rows="2" placeholder="Напр: «Група слабка у функціях», «Більше прикладів з котами»..."></textarea>
+        </div>
+
+        <!-- Existing themes list -->
+        <div class="existing-themes">
+          <label class="form-label text-xs">Існуючі теми в курсі</label>
+          <div class="existing-theme generated">
+            <span class="et-status">✅</span>
+            <span>1. Змінні</span>
+          </div>
+          <div class="existing-theme generated">
+            <span class="et-status">✅</span>
+            <span>2. Функції</span>
+          </div>
+          <div class="existing-theme">
+            <span class="et-status">📝</span>
+            <span>3. Цикли</span>
+            <span class="badge badge-warning" style="font-size:0.6rem; margin-left:auto;">чернетка</span>
+          </div>
+        </div>
+
+        <!-- Model selector -->
+        <div class="model-selector">
+          <span>🤖</span>
+          <select>
+            <option>Gemini 2.5 Flash (P-01 v2)</option>
+            <option>Gemini 2.5 Pro (P-01 v2)</option>
+          </select>
+        </div>
+
+        <!-- Generate button -->
+        <button class="btn btn-primary btn-block mt-lg" id="generateBtn" onclick="showGenerated()">
+          🤖 Згенерувати структуру теми
+        </button>
+      </div>
+
+      <!-- === RIGHT: Output area === -->
+      <div class="aig-output">
+
+        <!-- Tab switcher -->
+        <div class="gen-tabs animate-fadeIn">
+          <button class="gen-tab active" onclick="switchTab(this, 'tabTheme')">📋 Структура теми</button>
+          <button class="gen-tab" onclick="switchTab(this, 'tabParts')">📝 Контент частин</button>
+          <button class="gen-tab" onclick="switchTab(this, 'tabPreview')">👁 Перегляд</button>
+        </div>
+
+        <!-- === TAB: Theme structure === -->
+        <div id="tabTheme">
+
+          <div class="aig-card animate-slideUp">
+            <div class="flex-between mb-md">
+              <div class="flex items-center gap-sm">
+                <h2 style="font-size: 1.15rem;">Тема: Об'єкти</h2>
+                <span class="gen-status draft">📝 Чернетка</span>
+              </div>
+              <div class="flex gap-sm">
+                <span class="ai-badge">🤖 P-01 v2 • Flash</span>
+                <button class="btn btn-ghost btn-sm">📋 Лог генерації</button>
+              </div>
+            </div>
+
+            <!-- Part 1: expanded with steps -->
+            <div class="part-preview animate-slideUp stagger-1">
+              <div class="part-preview-header" onclick="togglePartBody(this)">
+                <div class="flex items-center gap-sm">
+                  <span style="color: var(--success);">✅</span>
+                  <strong class="text-sm">Частина 1: Що таке об'єкт</strong>
+                  <span class="badge badge-muted" style="font-size:0.65rem;">5 кроків</span>
+                </div>
+                <div class="flex items-center gap-sm">
+                  <span class="gen-status accepted">✅ Прийнято</span>
+                  <span class="text-muted text-xs">▾</span>
+                </div>
+              </div>
+              <div class="part-preview-body">
+                <div class="step-preview">
+                  <div class="step-type-icon explanation">📖</div>
+                  <div class="step-preview-info">
+                    <h5>Метафора «цифрова візитка»</h5>
+                    <p>Навіщо потрібні об'єкти замість окремих змінних</p>
+                  </div>
+                </div>
+                <div class="step-preview">
+                  <div class="step-type-icon example">▶️</div>
+                  <div class="step-preview-info">
+                    <h5>Перший об'єкт</h5>
+                    <p>Runnable: const cat = { name: "Барсік", age: 3 }</p>
+                  </div>
+                </div>
+                <div class="step-preview">
+                  <div class="step-type-icon practice">💪</div>
+                  <div class="step-preview-info">
+                    <h5>Впізнай об'єкт (Layer A)</h5>
+                    <p>Обери рядок де правильно створено об'єкт</p>
+                  </div>
+                </div>
+                <div class="step-preview">
+                  <div class="step-type-icon checkpoint">❓</div>
+                  <div class="step-preview-info">
+                    <h5>Чекпоінт: ключ vs значення</h5>
+                    <p>Поясни різницю між ключем і значенням в об'єкті</p>
+                  </div>
+                </div>
+                <div class="step-preview">
+                  <div class="step-type-icon practice">💪</div>
+                  <div class="step-preview-info">
+                    <h5>Зміни об'єкт (Layer B)</h5>
+                    <p>Додай нове поле до існуючого об'єкта</p>
+                  </div>
+                </div>
+
+                <div class="flex gap-sm mt-sm" style="justify-content: flex-end;">
+                  <button class="btn btn-ghost btn-sm">✏️ Редагувати</button>
+                  <button class="btn btn-ghost btn-sm">🔄 Перегенерувати</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Part 2: collapsed -->
+            <div class="part-preview animate-slideUp stagger-2">
+              <div class="part-preview-header" onclick="togglePartBody(this)">
+                <div class="flex items-center gap-sm">
+                  <span>📝</span>
+                  <strong class="text-sm">Частина 2: Створення об'єктів</strong>
+                  <span class="badge badge-muted" style="font-size:0.65rem;">7 кроків</span>
+                  <span class="badge badge-accent" style="font-size:0.65rem;">gate</span>
+                </div>
+                <div class="flex items-center gap-sm">
+                  <span class="gen-status draft">📝 Чернетка</span>
+                  <span class="text-muted text-xs">▸</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Part 3: collapsed -->
+            <div class="part-preview animate-slideUp stagger-3">
+              <div class="part-preview-header" onclick="togglePartBody(this)">
+                <div class="flex items-center gap-sm">
+                  <span>📝</span>
+                  <strong class="text-sm">Частина 3: Читання полів</strong>
+                  <span class="badge badge-muted" style="font-size:0.65rem;">6 кроків</span>
+                </div>
+                <div class="flex items-center gap-sm">
+                  <span class="gen-status draft">📝 Чернетка</span>
+                  <span class="text-muted text-xs">▸</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Part 4: collapsed -->
+            <div class="part-preview animate-slideUp stagger-4">
+              <div class="part-preview-header" onclick="togglePartBody(this)">
+                <div class="flex items-center gap-sm">
+                  <span>📝</span>
+                  <strong class="text-sm">Частина 4: Зміна полів</strong>
+                  <span class="badge badge-muted" style="font-size:0.65rem;">5 кроків</span>
+                </div>
+                <div class="flex items-center gap-sm">
+                  <span class="gen-status draft">📝 Чернетка</span>
+                  <span class="text-muted text-xs">▸</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Part 5: collapsed -->
+            <div class="part-preview animate-slideUp stagger-5">
+              <div class="part-preview-header" onclick="togglePartBody(this)">
+                <div class="flex items-center gap-sm">
+                  <span>📝</span>
+                  <strong class="text-sm">Частина 5: Методи об'єкта</strong>
+                  <span class="badge badge-muted" style="font-size:0.65rem;">6 кроків</span>
+                </div>
+                <div class="flex items-center gap-sm">
+                  <span class="gen-status draft">📝 Чернетка</span>
+                  <span class="text-muted text-xs">▸</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex-between mt-lg">
+              <div class="action-summary">
+                <div class="as-item"><span style="color:var(--success)">✅</span> 1 прийнята</div>
+                <div class="as-item"><span style="color:var(--warning)">📝</span> 4 чернетки</div>
+                <div class="as-item">📊 ~88 хвилин</div>
+              </div>
+              <div class="flex gap-sm">
+                <button class="btn btn-ghost btn-sm">+ Додати частину</button>
+                <button class="btn btn-secondary btn-sm">✅ Прийняти всі</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Regenerate with comment -->
+          <div class="aig-card animate-slideUp" style="padding: 1rem 1.25rem;">
+            <label class="form-label text-xs mb-sm">💬 Коментар для перегенерації всієї структури</label>
+            <div class="regen-inline">
+              <input type="text" placeholder="Напр: «Розбий Частину 2 на дві», «Забери методи у окрему тему»...">
+              <button class="btn btn-secondary btn-sm" style="white-space: nowrap;">🔄 Перегенерувати</button>
+            </div>
+          </div>
+
+          <!-- Save to course -->
+          <div class="aig-card animate-slideUp" style="border-color: var(--border-accent);">
+            <div class="flex-between">
+              <div>
+                <h3 style="font-size: 1rem;">📤 Зберегти у курс</h3>
+                <p class="text-sm text-muted">Прийняті частини стануть чернетками у курсі. Учні побачать їх лише після публікації кроків.</p>
+              </div>
+              <div class="flex gap-sm">
+                <button class="btn btn-ghost">Зберегти як чернетку</button>
+                <button class="btn btn-primary">💾 Зберегти та генерувати контент</button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- === TAB: Part content (hidden) === -->
+        <div id="tabParts" style="display: none;">
+          <div class="aig-card">
+            <p class="text-muted text-center" style="padding: 3rem 0;">
+              Прийми структуру теми спочатку, потім зможеш генерувати контент кожної частини тут.
+            </p>
+          </div>
+        </div>
+
+        <!-- === TAB: Preview (hidden) === -->
+        <div id="tabPreview" style="display: none;">
+          <div class="aig-card">
+            <p class="text-muted text-center" style="padding: 3rem 0;">
+              Попередній перегляд стане доступний після генерації контенту частин.
+            </p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+  function toggleDropdown(id) {
+    document.getElementById(id).querySelector('.dropdown-menu').classList.toggle('open');
+  }
+  document.addEventListener('click', e => {
+    document.querySelectorAll('.dropdown-menu.open').forEach(m => {
+      if (!m.closest('.dropdown').contains(e.target)) m.classList.remove('open');
+    });
+  });
+  function toggleTheme() {
+    const h = document.documentElement;
+    const n = h.dataset.theme === 'dark' ? 'light' : 'dark';
+    h.dataset.theme = n; localStorage.setItem('theme', n); updateThemeIcons();
+  }
+  function updateThemeIcons() {
+    const d = document.documentElement.dataset.theme === 'dark';
+    document.querySelectorAll('.theme-icon').forEach(e => e.textContent = d ? '🌙' : '☀️');
+  }
+  updateThemeIcons();
+
+  function switchTab(btn, tabId) {
+    document.querySelectorAll('.gen-tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('[id^="tab"]').forEach(t => t.style.display = 'none');
+    document.getElementById(tabId).style.display = 'block';
+  }
+
+  function togglePartBody(header) {
+    const body = header.nextElementSibling;
+    if (body && body.classList.contains('part-preview-body')) {
+      body.style.display = body.style.display === 'none' ? 'block' : 'none';
+      const arrow = header.querySelector('.text-xs:last-child');
+      if (arrow) arrow.textContent = body.style.display === 'none' ? '▸' : '▾';
+    }
+  }
+
+  function showGenerated() {
+    const btn = document.getElementById('generateBtn');
+    btn.innerHTML = '⏳ Генерую...';
+    btn.disabled = true;
+    setTimeout(() => {
+      btn.innerHTML = '🤖 Згенерувати структуру теми';
+      btn.disabled = false;
+    }, 2000);
+  }
+</script>
+</body>
+</html>

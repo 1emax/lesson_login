@@ -656,3 +656,12 @@ data, and verified by current evidence.
 | AI to student directly | No. Teacher-approved hints only | Trust and safety |
 | First exercise types | Text output + multiple choice | Easiest to auto-check |
 | Code execution | Server-side sandbox only | Security, no client-side eval |
+
+## Harness Docs Map
+
+- Keep this `AGENTS.md` as the first-read handoff and safety map.
+- Use `docs/README.md` for the structured documentation map inspired by
+  harness-engineering guidance.
+- Existing root `.md` docs are intentionally left in place and indexed from
+  `docs/references/root-docs-index.md`; do not rewrite or move them unless the
+  user explicitly asks.
