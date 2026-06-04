@@ -86,6 +86,39 @@ Every AI generation is tracked:
 - Real-time "over the shoulder" view: Teacher can watch a student's active screen via WebSocket state reconstruction (no heavy video screen share).
 - Teacher's mouse cursor and text selections are broadcast back to the student's screen in real-time, appearing as an overlay (e.g., orange cursor labeled "Teacher").
 
+## AI Content Creation Pipeline
+
+Course content (themes, parts, steps, explanations, examples, practice tasks)
+is **meant to be AI-generated with teacher oversight**, not manually written by
+the teacher. This is a core product requirement from `idea.txt`. The workflow:
+
+1. **Teacher defines scope.** Teacher adds a programming language/course and
+   describes what should be covered in each theme (rough topic list).
+2. **AI proposes theme structure.** AI generates a structured theme breakdown.
+   Teacher reviews, edits, or requests unlimited regenerations (with or without
+   comments/corrections).
+3. **Teacher approves theme.** When satisfied, teacher accepts the theme.
+4. **AI splits into parts.** For the approved theme, AI generates parts — each
+   with explanation, code examples, and practice tasks. Teacher can
+   regenerate/edit each part independently.
+5. **Teacher approves parts.** Each part is reviewed and approved before
+   students can see it.
+6. **Repeat for next theme.** Move to the next theme in the course.
+
+Key rules for this pipeline:
+
+- The teacher **always** reviews and approves before anything is published.
+  AI never auto-publishes content to students.
+- Every AI generation call is logged with prompt version, model, input, and
+  output (see AI Prompt Versioning in Core Domain Concepts).
+- Regeneration is unlimited and free — the teacher can keep regenerating with
+  new comments until the result is good.
+- The manual course editor (CRUD for courses/themes/parts/steps) exists as a
+  fallback and for fine-tuning, but the primary creation path is AI-assisted.
+- This pipeline is **not fully implemented yet**. Currently only homework
+  generation and diagnostics use AI. Theme/part/step generation endpoints are
+  a known gap.
+
 ## Product Goal
 
 Build a finished working teaching/learning platform, not a static prototype.
@@ -240,6 +273,20 @@ Recent relevant commits:
 
 Do not claim the app is finished. Known unfinished or weak areas:
 
+- **AI content generation pipeline is the biggest gap.** The core workflow from
+  `idea.txt` (AI generates themes → parts → steps, teacher reviews/regenerates)
+  is not implemented. Specifically:
+  - No API endpoints for theme plan generation (P-01), part content generation
+    (P-02), exercise generation (P-03), skill gate generation (P-04), or repair
+    drill generation (P-05).
+  - The AI service (`prompts/ai.service.ts`) uses hardcoded prompt strings
+    instead of the `PromptTemplate`/`PromptVersion` models from the database.
+  - AI calls do not log to the `GenerationLog` table — the logging
+    infrastructure exists in the schema but is not wired.
+  - No frontend UI for AI-assisted content creation (no "Generate with AI"
+    buttons in the course editor, no AI content generator page).
+  - No regeneration-with-comments workflow.
+  - The manual course editor (CRUD) works and is the current fallback.
 - Progress completion integrity still needs hardening. The current
   `/courses/progress/:partId` path has allowed client-sent progress states; the
   correct direction is: students may mark accessible parts `IN_PROGRESS`, but
@@ -488,11 +535,20 @@ Homework:
 - `GET /homework/student/me`
 - `POST /homework/:homeworkId/submit`
 
-AI/prompts:
+AI/prompts (currently implemented):
 
 - `POST /prompts/generate-homework`
 - `POST /prompts/diagnose`
 - `GET /prompts/analytics`
+
+AI/prompts (not yet implemented — see AI Content Creation Pipeline):
+
+- Theme plan generation (P-01)
+- Part content generation (P-02)
+- Exercise generation (P-03)
+- Skill gate generation (P-04)
+- Repair drill generation (P-05)
+- Scoped regeneration with teacher comments
 
 ## Dev And Seed Notes
 
