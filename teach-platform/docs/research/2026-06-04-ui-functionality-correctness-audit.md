@@ -79,6 +79,32 @@ Teacher approve pending student -> click first `Активувати` on `/teach
 Teacher edit group -> click `Редагувати` on Web group -> inline form shows group name, course select, and 9 student checkboxes; click `Зберегти групу` -> `Групу оновлено.` appears -> group edit/save workflow works -> reseed after mutation
 Teacher approve unlock -> click `Розблокувати` on dashboard -> unlock request disappears, notification count drops, and dashboard remains healthy -> teacher unlock approval action works -> reseed after mutation
 Screenshot evidence -> Browser screenshot API timed out on `Page.captureScreenshot`; Playwright fallback captured `/private/tmp/teach-platform-ui-audit-*.png` -> screenshots are visual evidence only, not a substitute for Browser interaction checks -> keep Browser as primary audit source
+Research docs commit -> staged exactly the current-state audit, UI audit, and AI pipeline plan -> committed as `e834eda Add UI audit research docs` while leaving `../script.js` unstaged -> second audit additions now stay separate from the first research snapshot
+Second audit setup -> API/web restarted and database reseeded -> API compiled with 0 errors, Vite served `127.0.0.1:5173`, seed restored high-fidelity demo data -> stateful UI checks start from known baseline
+Student/Masha homework active state -> Browser login to `/student` -> one homework card renders with `Потрібно здати` and 5 modal answer boxes -> active homework visibility and modal task entry work for the seeded student
+Student/Masha homework submission -> fill all 5 answer boxes and submit -> UI shows `Домашнє завдання відправлено.`, `Вже відправлено:`, and `Нових домашніх завдань немає.` -> homework submit and completed-state rendering work for a full-answer happy path
+Student/Masha homework repair visibility -> same modal after seeded homework publish -> no obvious separate individual-repair framing was visible in the modal text -> privacy may be okay, but individual repair tasks are not visually distinguished as the positive confidence practice promised by product rules
+Teacher homework draft repair state -> Browser opened `/teacher/homework?groupId=g_python_a` after reseed -> draft shows `3 групових завдань + 3 індивідуальних` with student names in the individual repair section -> teacher can review generated group and individual repair work before publish
+Teacher homework edit/duplicate/delete -> edit first group-task title, click duplicate, then delete the duplicate -> publish summary changes from `3+3` to `4+3` and back to `3+3` -> inline editing and duplicate/delete controls work for group tasks
+Teacher homework publish after edits -> click publish on edited draft -> success banner `Домашнє завдання опубліковано.` appears -> teacher publish path works after local draft mutations, not only untouched generated drafts
+Student/Masha individual repair visibility -> after teacher publishes draft with individual tasks for Petro, Oleg, and Masha -> Masha sees one new homework whose modal has 4 answer boxes: 3 group tasks plus her own repair task -> student-specific homework filtering works for assigned repair
+Student/Masha individual repair privacy -> inspect the same student modal -> no `Індивідуальне: Петро` or `Індивідуальне: Олег` text appears -> other students' individual repair tasks do not leak through the UI/API-filtered tasks list
+Student/Masha individual repair framing -> same modal exposes `repair`/individual task metadata but no visible positive framing like `Додаткова практика для впевненості` -> the product promise of non-punitive repair framing is not yet expressed on the student homework modal
+Student/Masha help submit -> from `/student/learn/p_python_objects`, open help modal, enter a unique message, and click send -> UI shows `Запит допомоги надіслано вчителю` -> student help request submission and success feedback work from the learning context
+Student/Masha watch banner during help -> same post-submit learning screen still shows `Інна (Вчитель) переглядає вашу сторінку` during a student-only check -> the watch banner may be sticky/eager and needs socket lifecycle verification
+Teacher live help reflection -> after Masha submits a unique help message, open `/teacher/lesson/g_python_a` -> the help panel shows the exact message and Masha is marked in the help state -> student help requests persist and surface in the teacher live lesson UI
+Teacher live help reply -> fill the scoped teacher reply textarea and send -> the matching help request count becomes 0 and the help panel no longer shows that message -> teacher reply resolves/removes the help request from the live lesson surface
+Teacher notifications dropdown -> open bell on `/teacher` -> dropdown shows 6 notification items with unread count and seeded stuck/help/unlock alerts -> teacher notification list is populated and visible from the app chrome
+Teacher notification action -> click the first stuck-student notification -> route changes to `/teacher/lesson/g_python_a` and dropdown closes -> notification routing works for live-lesson alerts
+Teacher live repair modal -> click `⚡ Ремонтний раунд` on live lesson -> modal opens with skill select, explanation card, and launch/cancel controls -> repair command UI is present and understandable before launch
+Teacher live repair modal select bug -> inspect repair modal options -> `Виберіть навичку...` appears twice because the select has duplicate empty options -> minor UI polish bug before repair workflow implementation
+Teacher lesson summary/end -> open `📊 Підсумок`, then click `Завершити урок` -> summary status changes to `Завершено` -> lesson end action works from the summary modal
+Teacher summary to homework -> click `📝 Домашнє завдання` from summary -> route changes to `/teacher/homework?groupId=g_python_a` and homework draft page renders -> end-of-lesson homework handoff is wired
+Auth registration pending state -> register a unique new student through `/login` -> app routes to `/pending` and displays the registered email -> fresh registration now has visible pending-approval feedback
+Auth pending login state -> return to login and sign in as the unapproved registered student -> app routes back to `/pending` with the same email -> unapproved account login is correctly blocked from student routes and shown a clear pending screen
+Responsive/student locked route -> narrow viewport check on Olya direct `/student/learn/p_web_dom_events` -> screenshot shows tall mostly blank learning shell with `Loading...`, terminal, and no locked/access explanation -> locked direct-route bug is severe on mobile too
+Responsive/teacher live lesson -> narrow viewport check on `/teacher/lesson/g_python_a` -> no horizontal overflow, repair button and student cards remain usable, but text is compressed into two narrow card columns and `Підсумок` is not visible in the first viewport -> mobile scanability is partial rather than polished
+Focused smoke cross-check -> ran `npx playwright test e2e/homework.smoke.spec.ts e2e/live-help.smoke.spec.ts` -> 2 passed in 3.1m and smoke teardown reseeded the database -> homework/privacy and live-help browser findings have automated confirmation
 ```
 
 ## Screenshot Evidence
@@ -92,23 +118,37 @@ Screenshot evidence -> Browser screenshot API timed out on `Page.captureScreensh
 | Teacher live lesson | `/private/tmp/teach-platform-ui-audit-teacher-live-lesson.png` |
 | Teacher course editor | `/private/tmp/teach-platform-ui-audit-teacher-course-editor.png` |
 | Teacher homework | `/private/tmp/teach-platform-ui-audit-teacher-homework.png` |
+| Student homework active card | `/private/tmp/teach-platform-ui-audit2-student-homework-card.png` |
+| Student homework modal | `/private/tmp/teach-platform-ui-audit2-student-homework-modal.png` |
+| Student homework submitted state | `/private/tmp/teach-platform-ui-audit2-student-homework-submitted.png` |
+| Teacher homework individual draft | `/private/tmp/teach-platform-ui-audit2-teacher-homework-draft-individual.png` |
+| Student individual repair modal | `/private/tmp/teach-platform-ui-audit2-student-individual-repair-modal.png` |
+| Student help submitted | `/private/tmp/teach-platform-ui-audit2-student-help-sent.png` |
+| Teacher live help request | `/private/tmp/teach-platform-ui-audit2-teacher-live-help-request.png` |
+| Teacher notification dropdown | `/private/tmp/teach-platform-ui-audit2-teacher-notifications-open.png` |
+| Teacher repair modal | `/private/tmp/teach-platform-ui-audit2-teacher-repair-modal.png` |
+| Teacher summary after lesson end | `/private/tmp/teach-platform-ui-audit2-teacher-summary-after-end.png` |
+| Auth pending after registration | `/private/tmp/teach-platform-ui-audit2-auth-pending-after-register.png` |
+| Mobile student locked shell | `/private/tmp/teach-platform-ui-audit2-mobile-student-locked-shell.png` |
+| Mobile teacher live lesson | `/private/tmp/teach-platform-ui-audit2-mobile-teacher-live-lesson.png` |
 
 ## Coverage Matrix
 
 | Surface | Status | Notes |
 |---|---|---|
-| Browser plugin availability | In progress | Built-in browser opened `/login`; first navigation was slow but final URL/title/snapshot were correct and logs were clean. |
-| Dev servers | In progress | API and web are running on `127.0.0.1:3000` and `127.0.0.1:5173`. |
-| Login/register | Partial | Login and register forms render; password visibility works. RU/theme toggles did not visibly change state in Browser, and registration submit did not show a visible pending/success transition. |
+| Browser plugin availability | Complete for audit | Built-in Browser was used for the second pass, including DOM snapshots, interactions, and screenshots. |
+| Dev servers | Complete for audit | API and web ran on `127.0.0.1:3000` and `127.0.0.1:5173`; database was reseeded before the second pass. |
+| Login/register | Partial | Login/register and pending approval states work. RU/theme toggles on login still did not visibly change state in the first pass. |
 | Student home | Partial | Warm `/student` renders stats, Python course, and seeded homework. First landing after login briefly showed empty course/homework states, so loading/restore timing needs hardening. |
 | Student course view | Risky | Python route shows completed/in-progress/not-started states, but pending unlock is not reflected for Petro and Olya's locked Web part is hidden instead of actionable. |
-| Student learning screen | Partial | Full Masha objects flow works through run, checkpoint, practice, skill gate, and completion modal. Direct locked access still leaves a broken shell after 403. |
-| Teacher dashboard | Complete for seeded overview/unlock | Seeded stats, unlock request, banner, groups, heatmap, activity, and unlock approval verified. |
+| Student learning screen | Partial | Full Masha objects flow works through run, checkpoint, practice, skill gate, help submit, and completion modal. Direct locked access still leaves a broken shell after 403. |
+| Student homework | Complete with framing gap | Active, submitted, empty-after-submit, and individual-repair filtering states verified. Positive repair framing is still missing. |
+| Teacher dashboard | Complete for seeded overview/unlock/notifications | Seeded stats, unlock request, banner, groups, heatmap, activity, unlock approval, and notification dropdown navigation verified. |
 | Teacher users/groups | Complete for approve/edit-save | Pending approvals, active students, group memberships, approve-user, group edit form, and save flow verified. |
 | Teacher course editor | Partial | Manual editor loads real course/theme/part/step data and constructor/JSON modes work; it does not match the richer new design or include AI generation controls. |
-| Teacher live lesson | Partial | Active lesson dashboard, help/stuck/active cards, reply box, repair control, and summary modal render. Reply/resolve mutation still targeted. |
+| Teacher live lesson | Complete for core desktop states; partial mobile polish | Active lesson dashboard, help reply/resolve, repair modal, summary/end, and homework transition verified. Narrow viewport has no horizontal overflow but is compressed. |
 | Teacher watch student | Partial | Watch route opens with observe/resolve controls and workspace panels, but shows a streaming placeholder without durable seeded workspace state. |
-| Teacher homework | Complete for draft/publish path | Draft context, group/individual tasks, add-task, and publish success verified in Browser. |
+| Teacher homework | Complete for draft/edit/publish path | Draft context, group/individual tasks, add-task, inline edit, duplicate/delete, publish success, and summary transition verified in Browser. |
 | Teacher AI analytics | Risky | Route renders charts and filters, but current seed has no prompt versions/logs, so visible metrics are fallback/synthetic. |
 
 ## State Coverage Matrix
@@ -116,18 +156,18 @@ Screenshot evidence -> Browser screenshot API timed out on `Page.captureScreensh
 | Role | State | Pages/Controls To Check | Status |
 |---|---|---|---|
 | Anonymous | default login | Login form, password visibility, theme/lang toggles | Partial |
-| Anonymous | registration submitted | Register form, pending approval redirect/screen | Partial |
+| Anonymous | registration submitted | Register form, pending approval redirect/screen | Complete |
 | Student | approved with active progress | Home, course cards, current part, homework | Partial |
 | Student | completed/in-progress/locked/pending unlock parts | Course view part rows/actions | Risky |
 | Student | lesson step states | explanation, example, checkpoint, practice, skill gate, completion modal | Complete for seeded objects part |
-| Student | help/AI assist | help modal/send state, AI hint fallback, live status update | Partial |
-| Student | homework | visible tasks, individual filtering, submit state | In progress |
-| Teacher | dashboard with seeded alerts | stats, banner, heatmap, activity, notifications | Complete for overview + unlock approval |
+| Student | help/AI assist | help modal/send state, AI hint fallback, live status update | Complete for help; partial for AI/watch |
+| Student | homework | visible tasks, individual filtering, submit state | Complete with framing gap |
+| Teacher | dashboard with seeded alerts | stats, banner, heatmap, activity, notifications | Complete for overview + unlock approval + notifications |
 | Teacher | pending approvals/groups | approval actions, group edit, course assignment | Complete for approve + edit/save |
 | Teacher | course editor states | empty/create/edit/save/publish/json-guided states | Partial |
-| Teacher | live lesson states | active/stuck/help/idle cards, summary, repair modal, answer flow | Partial |
+| Teacher | live lesson states | active/stuck/help/idle cards, summary, repair modal, answer flow | Complete for core desktop |
 | Teacher | watch student | workspace stream, close/resolve controls, cursor overlay | Partial |
-| Teacher | homework generation | draft, edit, duplicate/delete/add, publish state | Complete for add/publish; duplicate/delete not deeply checked |
+| Teacher | homework generation | draft, edit, duplicate/delete/add, publish state | Complete for checked controls |
 | Teacher | AI analytics | empty/logged fallback states, filters, charts/table | Risky |
 
 ## Findings
@@ -138,7 +178,7 @@ Screenshot evidence -> Browser screenshot API timed out on `Page.captureScreensh
 |---|---|---|---|
 | Login/register forms render, but language switch is not visibly functional on login | Browser click on `RU` left login/register copy Ukrainian | Bilingual UI promise is not reliable for unauthenticated users | Inspect login-local i18n state and whether language buttons submit the form instead of changing locale |
 | Theme toggle is not functionally proven on login | Browser click on theme control left root `data-theme` unset | Light/dark support may be broken or only partially wired on auth screens | Inspect theme provider and login button behavior |
-| Registration submit lacks visible success/pending state | Browser filled unique email and clicked `Зареєструватися`; page stayed on register form with no pending approval message | New student may not know whether account creation worked | Check API response handling and add/verify explicit pending approval state |
+| Registration/pending path works in second pass | Browser registered a unique student, reached `/pending` with email visible, then logging in as that unapproved student returned to `/pending` | New students now have a clear pending-approval path in the verified environment | Keep this covered in auth smoke; earlier no-visible-state result may have been timing or pre-reseed state |
 
 ### Student
 
@@ -155,7 +195,12 @@ Screenshot evidence -> Browser screenshot API timed out on `Page.captureScreensh
 | Practice error feedback is functional | Empty dog dictionary submission returns sandbox `KeyError`, increments attempt count, and keeps submit controls available | Students get active correction instead of silent failure | Improve error explanation specificity over time |
 | AI hint UI is wired but fallback is generic | Python dictionary step opens `Підказка від ШІ` with generic object syntax fallback | Helpful as availability fallback, but may confuse Python students | Make fallback language/topic aware and log diagnosis generations |
 | Help modal opens from learning screen | Clicking help opens a modal with context textarea and send/cancel controls | Student can begin a help request from the exact lesson step | Verify help submit persistence and teacher dashboard/live lesson reflection |
+| Help request submit and teacher reflection work | Unique Masha help request showed student success feedback, appeared in teacher live lesson, and disappeared after teacher reply | Cross-role help loop is functional | Preserve in smoke coverage and check student-side receipt of teacher reply separately |
+| Student homework submit and completed state work | Masha filled 5 answers, submitted, then saw sent message, completed list, and no active homework | Student homework happy path is usable | Add validation/empty-answer UX later if desired |
+| Individual repair task privacy works | Published teacher draft included Petro/Oleg/Masha individual tasks; Masha saw only her own repair plus group tasks | Private repair homework does not leak between students in this checked path | Keep student-specific task filtering tests |
+| Individual repair lacks positive framing | Masha modal exposed repair metadata but no `Додаткова практика для впевненості`-style framing | Repair can still feel punitive or technical | Add student-facing positive copy and distinguish group vs individual tasks |
 | Watch banner appeared during student help check | Learning screen showed `Інна (Вчитель) переглядає вашу сторінку` after opening help | Could be correct only if teacher watch is active; otherwise it may confuse students | Recheck watch-store state with teacher watch route and student socket behavior |
+| Mobile locked route is visually severe | Narrow viewport screenshot shows mostly blank shell with `Loading...`, terminal, and no access message | Locked/deep-link failure is even more confusing on small screens | Prioritize 403 handling before mobile polish |
 
 ### Teacher
 
@@ -166,10 +211,12 @@ Screenshot evidence -> Browser screenshot API timed out on `Page.captureScreensh
 | Approval and group edit workflows work | Browser click activated a pending student, opened group edit with course/student controls, saved with `Групу оновлено.` | Teacher can perform core roster maintenance | Keep these covered in smoke tests after future UI redesign |
 | Unlock approval works from dashboard | Browser click on `Розблокувати` removed Petro unlock request and updated banner/notification count | Teacher can resolve unlock requests | Reconcile with student-side pending status bug found earlier |
 | Manual course editor is functional but visually behind design | `/teacher/courses` loads real courses/themes/parts/steps and constructor/JSON modes; new `pages/course-editor.html` is much richer | Course editing can work today, but the UI does not yet support planned AI-first authoring or dense design affordances | Use the current editor as fallback and implement AI/content-generation UI based on new designs |
-| Live lesson dashboard is functionally populated | `/teacher/lesson/g_python_a` shows active/stuck/help cards, open help textarea, error patterns, repair and summary controls | Teacher can triage a running lesson from seeded/live state | Verify response submission and repair modal behavior |
-| Lesson summary modal works | Summary modal shows duration, pass rate, group states, typical errors, repair students, recommendations, finish and homework actions | End-of-lesson review and homework handoff are available | Keep summary data aligned with homework draft fields |
+| Live lesson dashboard core flow works | `/teacher/lesson/g_python_a` shows states, receives help requests, resolves replies, opens repair modal, ends lesson, and routes to homework | Teacher can triage and close a running lesson from the main page | Fix small repair select duplication and keep the flow in smoke tests |
+| Lesson summary modal works through end/handoff | Summary modal shows duration, pass rate, repair students, recommendations; `Завершити урок` changes status to `Завершено`; homework button routes to draft | End-of-lesson review and homework handoff are available | Keep summary data aligned with homework draft fields |
 | Watch route is only live-stream ready | `/teacher/watch/student-petro` shows placeholder code until stream arrives | Teacher cannot inspect prior workspace state after reconnect/no active student stream | Implement durable workspace reconstruction or clearly communicate waiting state |
-| Homework draft review/publish works | `/teacher/homework?groupId=g_python_a` shows lesson context, grouped tasks, individual repair tasks; add task increases count; publish shows success | Teacher can review and publish homework after a lesson | Add explicit generated-vs-edited trace and connect this path to `GenerationLog` |
+| Homework draft review/edit/publish works | `/teacher/homework?groupId=g_python_a` shows lesson context, group/individual tasks; inline edit, duplicate/delete, and publish all update visible state | Teacher can review and publish homework after a lesson | Add explicit generated-vs-edited trace and connect this path to `GenerationLog` |
+| Teacher notification dropdown routes correctly | Bell opens 6 notifications; clicking a stuck-student notification routes to live lesson and closes dropdown | Teacher can jump from alert to action surface | Review notification HTML rendering for XSS risk before user-generated messages expand |
+| Mobile live lesson is usable but compressed | Narrow viewport has no horizontal overflow and keeps repair visible, but two-column cards are cramped and summary is below first viewport | Teacher can use it in a pinch, but it is not polished for mobile operations | Consider single-column mobile live lesson layout after correctness fixes |
 | AI analytics renders synthetic fallback metrics | Seed deletes prompt/log tables and does not recreate entries; charts show fallback v1/v2/v3 values while table has only headers | Teacher may mistake placeholder analytics for real prompt performance | Seed representative prompt/log data or show an explicit empty state until `GenerationLog` is wired |
 
 ## Current UI Work Order
