@@ -8,6 +8,8 @@ plan under `exec-plans/active/`.
 
 - `../21-working-app-implementation-plan.md` - current working-app plan.
 - `../functionality-graph.md` - current functionality/status map.
+- `superpowers/specs/2026-06-06-ai-pipeline-slice-roadmap.md` - current AI
+  content pipeline slice order and intentionally-later backlog.
 - `references/root-docs-index.md` - catalog of legacy/root planning docs.
 - `exec-plans/README.md` - format for future execution plans.
 - `research/README.md` - format for future deep code/design/browser audits.
