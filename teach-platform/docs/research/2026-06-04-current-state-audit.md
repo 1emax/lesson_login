@@ -35,7 +35,7 @@ Restricted docs `19-*` and `20-*` were not opened.
 | Browser route sweep | Passed | Planned routes loaded with no console errors, failed requests, or 4xx/5xx responses. |
 | Focused Playwright smokes | Passed | `api-role-boundaries`, `learning-progress`, and `teacher-courses` passed: 4 tests in 10.0m. |
 | Additional workflow smokes | Passed | `homework`, `live-help`, and `teacher-users` passed: 3 tests in 8.1m. |
-| Detailed Browser UI audit | Completed | Teacher/student state matrix recorded in `docs/research/2026-06-04-ui-functionality-correctness-audit.md`; screenshots saved under `/private/tmp/teach-platform-ui-audit-*.png`. |
+| Detailed Browser UI audit | Completed | Teacher/student state matrix recorded in `docs/research/2026-06-04-ui-functionality-correctness-audit.md`; screenshots saved under `test-results/browser-screenshots/teach-platform-ui-audit-*.png`. |
 
 ## Browser Routes Tested
 

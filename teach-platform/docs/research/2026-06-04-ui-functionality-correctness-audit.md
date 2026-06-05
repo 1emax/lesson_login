@@ -78,7 +78,7 @@ Teacher AI analytics data root -> seed deletes `PromptTemplate`, `PromptVersion`
 Teacher approve pending student -> click first `Активувати` on `/teacher/users` -> pending count drops from 2 to 1, active count rises from 8 to 9, and `Студент активований успішно.` appears -> approval workflow works -> reseed after mutation
 Teacher edit group -> click `Редагувати` on Web group -> inline form shows group name, course select, and 9 student checkboxes; click `Зберегти групу` -> `Групу оновлено.` appears -> group edit/save workflow works -> reseed after mutation
 Teacher approve unlock -> click `Розблокувати` on dashboard -> unlock request disappears, notification count drops, and dashboard remains healthy -> teacher unlock approval action works -> reseed after mutation
-Screenshot evidence -> Browser screenshot API timed out on `Page.captureScreenshot`; Playwright fallback captured `/private/tmp/teach-platform-ui-audit-*.png` -> screenshots are visual evidence only, not a substitute for Browser interaction checks -> keep Browser as primary audit source
+Screenshot evidence -> Browser screenshot API timed out on `Page.captureScreenshot`; Playwright fallback captured `test-results/browser-screenshots/teach-platform-ui-audit-*.png` -> screenshots are visual evidence only, not a substitute for Browser interaction checks -> keep Browser as primary audit source
 Research docs commit -> staged exactly the current-state audit, UI audit, and AI pipeline plan -> committed as `e834eda Add UI audit research docs` while leaving `../script.js` unstaged -> second audit additions now stay separate from the first research snapshot
 Second audit setup -> API/web restarted and database reseeded -> API compiled with 0 errors, Vite served `127.0.0.1:5173`, seed restored high-fidelity demo data -> stateful UI checks start from known baseline
 Student/Masha homework active state -> Browser login to `/student` -> one homework card renders with `Потрібно здати` and 5 modal answer boxes -> active homework visibility and modal task entry work for the seeded student
@@ -111,26 +111,26 @@ Focused smoke cross-check -> ran `npx playwright test e2e/homework.smoke.spec.ts
 
 | Surface | Screenshot |
 |---|---|
-| Student home | `/private/tmp/teach-platform-ui-audit-student-home.png` |
-| Student learning | `/private/tmp/teach-platform-ui-audit-student-learning.png` |
-| Student locked direct-route broken shell | `/private/tmp/teach-platform-ui-audit-student-locked-broken-shell.png` |
-| Teacher dashboard | `/private/tmp/teach-platform-ui-audit-teacher-dashboard.png` |
-| Teacher live lesson | `/private/tmp/teach-platform-ui-audit-teacher-live-lesson.png` |
-| Teacher course editor | `/private/tmp/teach-platform-ui-audit-teacher-course-editor.png` |
-| Teacher homework | `/private/tmp/teach-platform-ui-audit-teacher-homework.png` |
-| Student homework active card | `/private/tmp/teach-platform-ui-audit2-student-homework-card.png` |
-| Student homework modal | `/private/tmp/teach-platform-ui-audit2-student-homework-modal.png` |
-| Student homework submitted state | `/private/tmp/teach-platform-ui-audit2-student-homework-submitted.png` |
-| Teacher homework individual draft | `/private/tmp/teach-platform-ui-audit2-teacher-homework-draft-individual.png` |
-| Student individual repair modal | `/private/tmp/teach-platform-ui-audit2-student-individual-repair-modal.png` |
-| Student help submitted | `/private/tmp/teach-platform-ui-audit2-student-help-sent.png` |
-| Teacher live help request | `/private/tmp/teach-platform-ui-audit2-teacher-live-help-request.png` |
-| Teacher notification dropdown | `/private/tmp/teach-platform-ui-audit2-teacher-notifications-open.png` |
-| Teacher repair modal | `/private/tmp/teach-platform-ui-audit2-teacher-repair-modal.png` |
-| Teacher summary after lesson end | `/private/tmp/teach-platform-ui-audit2-teacher-summary-after-end.png` |
-| Auth pending after registration | `/private/tmp/teach-platform-ui-audit2-auth-pending-after-register.png` |
-| Mobile student locked shell | `/private/tmp/teach-platform-ui-audit2-mobile-student-locked-shell.png` |
-| Mobile teacher live lesson | `/private/tmp/teach-platform-ui-audit2-mobile-teacher-live-lesson.png` |
+| Student home | `test-results/browser-screenshots/teach-platform-ui-audit-student-home.png` |
+| Student learning | `test-results/browser-screenshots/teach-platform-ui-audit-student-learning.png` |
+| Student locked direct-route broken shell | `test-results/browser-screenshots/teach-platform-ui-audit-student-locked-broken-shell.png` |
+| Teacher dashboard | `test-results/browser-screenshots/teach-platform-ui-audit-teacher-dashboard.png` |
+| Teacher live lesson | `test-results/browser-screenshots/teach-platform-ui-audit-teacher-live-lesson.png` |
+| Teacher course editor | `test-results/browser-screenshots/teach-platform-ui-audit-teacher-course-editor.png` |
+| Teacher homework | `test-results/browser-screenshots/teach-platform-ui-audit-teacher-homework.png` |
+| Student homework active card | `test-results/browser-screenshots/teach-platform-ui-audit2-student-homework-card.png` |
+| Student homework modal | `test-results/browser-screenshots/teach-platform-ui-audit2-student-homework-modal.png` |
+| Student homework submitted state | `test-results/browser-screenshots/teach-platform-ui-audit2-student-homework-submitted.png` |
+| Teacher homework individual draft | `test-results/browser-screenshots/teach-platform-ui-audit2-teacher-homework-draft-individual.png` |
+| Student individual repair modal | `test-results/browser-screenshots/teach-platform-ui-audit2-student-individual-repair-modal.png` |
+| Student help submitted | `test-results/browser-screenshots/teach-platform-ui-audit2-student-help-sent.png` |
+| Teacher live help request | `test-results/browser-screenshots/teach-platform-ui-audit2-teacher-live-help-request.png` |
+| Teacher notification dropdown | `test-results/browser-screenshots/teach-platform-ui-audit2-teacher-notifications-open.png` |
+| Teacher repair modal | `test-results/browser-screenshots/teach-platform-ui-audit2-teacher-repair-modal.png` |
+| Teacher summary after lesson end | `test-results/browser-screenshots/teach-platform-ui-audit2-teacher-summary-after-end.png` |
+| Auth pending after registration | `test-results/browser-screenshots/teach-platform-ui-audit2-auth-pending-after-register.png` |
+| Mobile student locked shell | `test-results/browser-screenshots/teach-platform-ui-audit2-mobile-student-locked-shell.png` |
+| Mobile teacher live lesson | `test-results/browser-screenshots/teach-platform-ui-audit2-mobile-teacher-live-lesson.png` |
 
 ## Coverage Matrix
 
