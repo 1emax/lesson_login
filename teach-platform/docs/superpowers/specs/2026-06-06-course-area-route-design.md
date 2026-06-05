@@ -196,6 +196,47 @@ The UI should still follow `pages/ai-generator-v2-split.html`:
 All generated content must be saved as unpublished drafts. Students see it only
 after teacher review and publish.
 
+## AI Variant Generation Behavior
+
+When the teacher starts a new AI generation run, the default behavior is to
+generate three separate variants.
+
+Rules:
+
+- the three variants are three separate AI requests, not one request asking for
+  three options;
+- requests run sequentially by default;
+- the default pause between variant requests is 10 seconds;
+- variant count and pause duration must be visible settings that the teacher can
+  change before starting a generation run;
+- regeneration from an existing result creates one new variant by default;
+- regeneration can still use teacher comments, but it should not automatically
+  create three more variants unless the teacher changes the setting;
+- additional generation appends variants to the same comparison set instead of
+  replacing old ones;
+- no generated variant is overwritten or deleted silently;
+- current and old variants remain available for comparison, even after newer
+  variants are generated;
+- accepting a variant stores which variant was accepted and whether the teacher
+  edited it before saving to course drafts.
+
+The review UI should let the teacher switch between variants in the current
+generation set and older generation sets. A compact variant switcher is enough
+for v1, for example:
+
+```text
+Варіант 1 | Варіант 2 | Варіант 3 | + Згенерувати ще
+```
+
+Each variant should show enough provenance to support trust and later analytics:
+
+- prompt template and prompt version;
+- model;
+- generation time;
+- teacher comments used for the request;
+- status: generated, accepted, rejected, edited, saved to draft;
+- link to the underlying generation log.
+
 ## Navigation Rules
 
 - Topbar `Курси` -> `/teacher/courses`.
@@ -221,6 +262,13 @@ The course overview needs a teacher-only API that can return:
 - recent help/error/activity signals;
 - draft/published content summary.
 
+The AI generator also needs durable storage for generation sets and variants.
+The existing `PromptTemplate`, `PromptVersion`, and `GenerationLog` direction
+still applies, but the implementation must preserve variant grouping. A
+generation set should group all variants created for the same teacher request,
+and each variant should store its own input, output, status, parent/regenerated
+from relationship when relevant, prompt version, model, and timestamps.
+
 Keep authorization centralized with teacher guards and course service helpers.
 Students must not receive this aggregated course overview data.
 
@@ -241,7 +289,9 @@ Students must not receive this aggregated course overview data.
 4. Move or alias current editor to `/teacher/courses/:courseId/edit`.
 5. Add scoped links to `/teacher/courses/:courseId/generate`, backed initially
    by the AI generator route shell if the full generator is not ready.
-6. Keep `/teacher/courses` backward-compatible during migration if needed, but
+6. Add AI generator state for variant count, 10-second default pause, variant
+   switching, and append-only variant history before wiring full content save.
+7. Keep `/teacher/courses` backward-compatible during migration if needed, but
    the final product meaning should be course hub/list.
 
 ## Verification Expectations
@@ -252,4 +302,9 @@ Students must not receive this aggregated course overview data.
 - Group tabs are ordered by latest student activity.
 - Course overview edit button opens `/teacher/courses/:courseId/edit`.
 - AI button opens a path-based scoped generator route, not a query-param route.
+- A new AI generation run creates three stored variants by default.
+- The default pause between those variant requests is 10 seconds and can be
+  changed in the UI.
+- Regenerating one result creates one additional stored variant by default.
+- Older variants remain switchable after additional variants are generated.
 - Student users cannot access any teacher course overview/editor/generator route.
