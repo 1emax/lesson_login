@@ -138,7 +138,7 @@ Focused smoke cross-check -> ran `npx playwright test e2e/homework.smoke.spec.ts
 |---|---|---|
 | Browser plugin availability | Complete for audit | Built-in Browser was used for the second pass, including DOM snapshots, interactions, and screenshots. |
 | Dev servers | Complete for audit | API and web ran on `127.0.0.1:3000` and `127.0.0.1:5173`; database was reseeded before the second pass. |
-| Login/register | Partial | Login/register and pending approval states work. RU/theme toggles on login still did not visibly change state in the first pass. |
+| Login/register | Partial | Login/register and pending approval states work. Password visibility works. RU/theme toggles on login still did not visibly change state in the first pass. |
 | Student home | Partial | Warm `/student` renders stats, Python course, and seeded homework. First landing after login briefly showed empty course/homework states, so loading/restore timing needs hardening. |
 | Student course view | Risky | Python route shows completed/in-progress/not-started states, but pending unlock is not reflected for Petro and Olya's locked Web part is hidden instead of actionable. |
 | Student learning screen | Partial | Full Masha objects flow works through run, checkpoint, practice, skill gate, help submit, and completion modal. Direct locked access still leaves a broken shell after 403. |
@@ -178,7 +178,7 @@ Focused smoke cross-check -> ran `npx playwright test e2e/homework.smoke.spec.ts
 |---|---|---|---|
 | Login/register forms render, but language switch is not visibly functional on login | Browser click on `RU` left login/register copy Ukrainian | Bilingual UI promise is not reliable for unauthenticated users | Inspect login-local i18n state and whether language buttons submit the form instead of changing locale |
 | Theme toggle is not functionally proven on login | Browser click on theme control left root `data-theme` unset | Light/dark support may be broken or only partially wired on auth screens | Inspect theme provider and login button behavior |
-| Registration/pending path works in second pass | Browser registered a unique student, reached `/pending` with email visible, then logging in as that unapproved student returned to `/pending` | New students now have a clear pending-approval path in the verified environment | Keep this covered in auth smoke; earlier no-visible-state result may have been timing or pre-reseed state |
+| Registration/pending path works in second pass | Browser registered a unique student, reached `/pending` with email visible, then logging in as that unapproved student returned to `/pending` | New students now have a clear pending-approval path in the verified environment | Keep this covered in auth smoke; solve problem that nothing visible changed for student at `/pending` after teaching approving |
 
 ### Student
 
