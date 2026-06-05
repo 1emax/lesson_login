@@ -24,6 +24,8 @@ export const useAppStore = defineStore("app", () => {
   const helpDraft = ref("");
   const helpSent = ref(false);
 
+  document.documentElement.lang = locale.value;
+
   const currentStudent = computed(() => users.find((user) => user.id === "student-masha") ?? users[0]);
   const teacher = computed(() => users.find((user) => user.id === "teacher-inna") ?? users[0]);
   const pythonCourse = computed(() => courses.find((course) => course.id === "python") ?? courses[0]);
@@ -34,12 +36,14 @@ export const useAppStore = defineStore("app", () => {
   function setLocale(nextLocale: Locale) {
     locale.value = nextLocale;
     localStorage.setItem("skillforge-locale", nextLocale);
+    document.documentElement.lang = nextLocale;
   }
 
   function toggleTheme() {
     theme.value = theme.value === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = theme.value;
     localStorage.setItem("skillforge-theme", theme.value);
+    localStorage.setItem("theme", theme.value);
   }
 
   function setRole(role: UserRole) {

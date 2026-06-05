@@ -42,8 +42,8 @@ Browser plugin -> /login -> page eventually loaded with SkillForge content and n
 Coverage scope -> user clarified teacher and student pages must be checked with different states -> audit must cover role/state combinations, not only happy-path routes -> add state coverage matrix before finalizing
 Anonymous login -> Browser DOM at /login -> SkillForge login renders with email/password inputs, submit button, password visibility button, UA/RU buttons, and theme button -> route identity and baseline form are usable -> continue to stateful control checks
 Anonymous password control -> click password visibility button -> password input changed from type=password to type=text -> control works visibly -> keep as implemented
-Anonymous language control -> click RU on /login -> visible copy stayed Ukrainian and UA control remained the only effective state -> i18n toggle is not functionally correct on this screen -> inspect shared auth/i18n wiring before relying on language switch
-Anonymous theme control -> click theme button on /login -> root data-theme stayed unset and no visible state proof was detected -> theme toggle is not functionally proven on this screen -> verify theme provider wiring and button type/event handling
+Anonymous language control -> click RU on /login -> visible copy stayed Ukrainian and UA control remained the only effective state -> i18n toggle is not functionally correct on this screen -> RESOLVED 2026-06-05 in `apps/web/src/views/LoginView.vue` by wiring auth footer language buttons to `useAppStore().setLocale`, translating login/register/success copy, and updating `html lang`
+Anonymous theme control -> click theme button on /login -> root data-theme stayed unset and no visible state proof was detected -> theme toggle is not functionally proven on this screen -> RESOLVED 2026-06-05 in `apps/web/src/views/LoginView.vue` and `apps/web/src/composables/useTheme.ts`; auth theme button now toggles real `data-theme`, persists both theme keys, and updates the visible icon
 Anonymous registration -> switch to register form and fill display name/email/password -> form accepts data and submit button exists -> baseline registration UI is present -> verify backend response and success/pending transition
 Anonymous registration submit -> click register submit with unique email -> page stayed on register form with no visible pending approval/success copy and no Browser console errors -> user may not know whether registration succeeded -> check API response handling and pending approval UX
 Student/Masha home -> login as `masha@skillforge.com` and land on `/student` -> greeting/stats shell renders but course section says `Не знайдено доступних курсів` and homework says no new tasks -> direct course access later proves assignment exists -> fix student progress/home feed before treating home as correct
@@ -102,6 +102,7 @@ Teacher lesson summary/end -> open `📊 Підсумок`, then click `Заве
 Teacher summary to homework -> click `📝 Домашнє завдання` from summary -> route changes to `/teacher/homework?groupId=g_python_a` and homework draft page renders -> end-of-lesson homework handoff is wired
 Auth registration pending state -> register a unique new student through `/login` -> app routes to `/pending` and displays the registered email -> fresh registration now has visible pending-approval feedback
 Auth pending login state -> return to login and sign in as the unapproved registered student -> app routes back to `/pending` with the same email -> unapproved account login is correctly blocked from student routes and shown a clear pending screen
+Auth login/register switches fixed -> Browser on `http://127.0.0.1:5173/login` after 2026-06-05 patch -> RU changes visible login/register copy and `html lang`, theme changes `data-theme` and icon, login bottom matches `pages/login.html`, and register footer language toggle is compact/centered (`99px` toggle inside `346px` form) -> auth toggle/design mismatch is solved for the checked desktop state; `npm run typecheck --workspace apps/web` passed
 Responsive/student locked route -> narrow viewport check on Olya direct `/student/learn/p_web_dom_events` -> screenshot shows tall mostly blank learning shell with `Loading...`, terminal, and no locked/access explanation -> locked direct-route bug is severe on mobile too
 Responsive/teacher live lesson -> narrow viewport check on `/teacher/lesson/g_python_a` -> no horizontal overflow, repair button and student cards remain usable, but text is compressed into two narrow card columns and `Підсумок` is not visible in the first viewport -> mobile scanability is partial rather than polished
 Focused smoke cross-check -> ran `npx playwright test e2e/homework.smoke.spec.ts e2e/live-help.smoke.spec.ts` -> 2 passed in 3.1m and smoke teardown reseeded the database -> homework/privacy and live-help browser findings have automated confirmation
@@ -138,7 +139,7 @@ Focused smoke cross-check -> ran `npx playwright test e2e/homework.smoke.spec.ts
 |---|---|---|
 | Browser plugin availability | Complete for audit | Built-in Browser was used for the second pass, including DOM snapshots, interactions, and screenshots. |
 | Dev servers | Complete for audit | API and web ran on `127.0.0.1:3000` and `127.0.0.1:5173`; database was reseeded before the second pass. |
-| Login/register | Partial | Login/register and pending approval states work. Password visibility works. RU/theme toggles on login still did not visibly change state in the first pass. |
+| Login/register | Complete for checked auth controls | Login/register, password visibility, pending approval, RU/UA switch, theme switch, and the bottom controls matching `pages/login.html` were verified after the 2026-06-05 fix. |
 | Student home | Partial | Warm `/student` renders stats, Python course, and seeded homework. First landing after login briefly showed empty course/homework states, so loading/restore timing needs hardening. |
 | Student course view | Risky | Python route shows completed/in-progress/not-started states, but pending unlock is not reflected for Petro and Olya's locked Web part is hidden instead of actionable. |
 | Student learning screen | Partial | Full Masha objects flow works through run, checkpoint, practice, skill gate, help submit, and completion modal. Direct locked access still leaves a broken shell after 403. |
@@ -155,7 +156,7 @@ Focused smoke cross-check -> ran `npx playwright test e2e/homework.smoke.spec.ts
 
 | Role | State | Pages/Controls To Check | Status |
 |---|---|---|---|
-| Anonymous | default login | Login form, password visibility, theme/lang toggles | Partial |
+| Anonymous | default login | Login form, password visibility, theme/lang toggles | Complete for checked auth controls |
 | Anonymous | registration submitted | Register form, pending approval redirect/screen | Complete |
 | Student | approved with active progress | Home, course cards, current part, homework | Partial |
 | Student | completed/in-progress/locked/pending unlock parts | Course view part rows/actions | Risky |
@@ -176,8 +177,9 @@ Focused smoke cross-check -> ran `npx playwright test e2e/homework.smoke.spec.ts
 
 | Finding | Evidence | Impact | Recommended Next |
 |---|---|---|---|
-| Login/register forms render, but language switch is not visibly functional on login | Browser click on `RU` left login/register copy Ukrainian | Bilingual UI promise is not reliable for unauthenticated users | Inspect login-local i18n state and whether language buttons submit the form instead of changing locale |
-| Theme toggle is not functionally proven on login | Browser click on theme control left root `data-theme` unset | Light/dark support may be broken or only partially wired on auth screens | Inspect theme provider and login button behavior |
+| RESOLVED 2026-06-05: login/register language switch is functional | Browser on `/login` showed RU changing visible login/register copy and `html lang`; UA returns Ukrainian; buttons are `type="button"` | Bilingual unauthenticated auth UI works for the checked login/register states | Keep auth switch coverage in a future smoke/regression test |
+| RESOLVED 2026-06-05: theme toggle is functional on login | Browser on `/login` showed theme click changing `data-theme` and the moon/sun icon; shared theme persistence now writes both `theme` and `skillforge-theme` keys | Light/dark auth switching works for the checked login state | Keep theme-key behavior unified when touching old `appStore.toggleTheme` users |
+| RESOLVED 2026-06-05: register footer bottom mismatch with `pages/login.html` | Browser measured register footer toggle as compact/centered (`99px` inside `346px` form), matching the design intent instead of stretching full width | Register bottom controls no longer look broken compared with the HTML design | Preserve `.login-footer > .lang-toggle { display: inline-flex; }` when refactoring auth styles |
 | Registration/pending path works in second pass | Browser registered a unique student, reached `/pending` with email visible, then logging in as that unapproved student returned to `/pending` | New students now have a clear pending-approval path in the verified environment | Keep this covered in auth smoke; solve problem that nothing visible changed for student at `/pending` after teaching approving |
 
 ### Student
@@ -226,15 +228,21 @@ Focused smoke cross-check -> ran `npx playwright test e2e/homework.smoke.spec.ts
    and redirect locked direct lesson routes instead of leaving broken shells.
 2. Harden auth/data loading on student home so false empty states cannot flash
    after login.
-3. Fix language/theme toggles on auth/app layout and ensure button types do not
-   accidentally submit forms.
-4. Implement AI-assisted course/content generation UI using
+3. Implement AI-assisted course/content generation UI using
    `pages/ai-generator-v2-split.html`, while keeping the manual course editor
    as fallback and aligning it toward `pages/course-editor.html`.
-5. Wire `PromptTemplate`/`PromptVersion`/`GenerationLog` before trusting AI
+4. Wire `PromptTemplate`/`PromptVersion`/`GenerationLog` before trusting AI
    analytics or generated-content traceability.
-6. Improve watch-student from live-only placeholder streaming to durable
+5. Improve watch-student from live-only placeholder streaming to durable
    workspace reconstruction or a very explicit waiting/offline state.
-7. Add targeted regression tests for the browser-found issues: locked direct
+6. Add targeted regression tests for the browser-found issues: locked direct
    route, pending unlock display, student home loading, auth toggles, and AI
    analytics empty state.
+
+Solved 2026-06-05:
+
+- Auth language/theme toggles and the login/register bottom-control design
+  mismatch were fixed in `LoginView.vue`, `AuthLayout.vue`, `useTheme.ts`, and
+  `stores/app.ts`; Browser verification on `/login` and
+  `npm run typecheck --workspace apps/web` passed. Keep an auth toggle
+  regression test on the backlog even though the visible issue is solved.

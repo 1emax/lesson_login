@@ -3,26 +3,20 @@ import { ref, onMounted } from 'vue';
 const isLightMode = ref(false);
 
 export function useTheme() {
+  const applyTheme = (theme: 'dark' | 'light') => {
+    isLightMode.value = theme === 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('theme', theme);
+    localStorage.setItem('skillforge-theme', theme);
+  };
+
   const initTheme = () => {
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme === 'light') {
-      isLightMode.value = true;
-      document.documentElement.setAttribute('data-theme', 'light');
-    } else {
-      isLightMode.value = false;
-      document.documentElement.removeAttribute('data-theme');
-    }
+    const savedTheme = localStorage.getItem('theme') || localStorage.getItem('skillforge-theme');
+    applyTheme(savedTheme === 'light' ? 'light' : 'dark');
   };
 
   const toggleTheme = () => {
-    isLightMode.value = !isLightMode.value;
-    if (isLightMode.value) {
-      document.documentElement.setAttribute('data-theme', 'light');
-      localStorage.setItem('theme', 'light');
-    } else {
-      document.documentElement.removeAttribute('data-theme');
-      localStorage.setItem('theme', 'dark');
-    }
+    applyTheme(isLightMode.value ? 'dark' : 'light');
   };
 
   onMounted(() => {

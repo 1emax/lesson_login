@@ -2,9 +2,13 @@
 import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import { useAppStore } from '@/stores/app';
+import { useTheme } from '@/composables/useTheme';
 
 const router = useRouter();
 const authStore = useAuthStore();
+const appStore = useAppStore();
+const { isLightMode, toggleTheme } = useTheme();
 
 const activeView = ref<'login' | 'register' | 'success'>('login');
 const showPassword = ref(false);
@@ -55,14 +59,63 @@ const handleRegister = async () => {
 const passwordStrength = computed(() => {
   const len = regPassword.value.length;
   if (len === 0) return { pct: 0, color: 'transparent', label: '' };
-  if (len < 4) return { pct: 20, color: '#ef4444', label: 'Дуже слабкий' };
-  if (len < 6) return { pct: 40, color: '#f97316', label: 'Слабкий' };
-  if (len < 8) return { pct: 60, color: '#fbbf24', label: 'Середній' };
-  if (len < 12) return { pct: 80, color: '#34d399', label: 'Хороший' };
-  return { pct: 100, color: '#22c55e', label: 'Відмінний' };
+  if (len < 4) return { pct: 20, color: '#ef4444', label: authText.value.strengthVeryWeak };
+  if (len < 6) return { pct: 40, color: '#f97316', label: authText.value.strengthWeak };
+  if (len < 8) return { pct: 60, color: '#fbbf24', label: authText.value.strengthMedium };
+  if (len < 12) return { pct: 80, color: '#34d399', label: authText.value.strengthGood };
+  return { pct: 100, color: '#22c55e', label: authText.value.strengthExcellent };
 });
 
-const isDark = ref(true); // Default to dark, assuming handled by parent layout normally
+const authCopy = {
+  uk: {
+    loginTagline: 'Платформа для навчання програмуванню',
+    registerTagline: 'Створіть акаунт для навчання',
+    email: 'Електронна пошта',
+    password: 'Пароль',
+    name: "Ім'я для відображення",
+    login: 'Увійти',
+    register: 'Зареєструватися',
+    noAccount: 'Немає акаунту?',
+    hasAccount: 'Вже є акаунт?',
+    successTitle: 'Дякуємо за реєстрацію!',
+    successBody: 'Очікуйте підтвердження від вчителя.',
+    successNote: 'Ми повідомимо вас, коли ваш акаунт буде активовано.',
+    backToLogin: '← Повернутися до входу',
+    showPassword: 'Показати пароль',
+    hidePassword: 'Приховати пароль',
+    changeTheme: 'Змінити тему',
+    strengthVeryWeak: 'Дуже слабкий',
+    strengthWeak: 'Слабкий',
+    strengthMedium: 'Середній',
+    strengthGood: 'Хороший',
+    strengthExcellent: 'Відмінний'
+  },
+  ru: {
+    loginTagline: 'Платформа для обучения программированию',
+    registerTagline: 'Создайте аккаунт для обучения',
+    email: 'Электронная почта',
+    password: 'Пароль',
+    name: 'Имя для отображения',
+    login: 'Войти',
+    register: 'Зарегистрироваться',
+    noAccount: 'Нет аккаунта?',
+    hasAccount: 'Уже есть аккаунт?',
+    successTitle: 'Спасибо за регистрацию!',
+    successBody: 'Ожидайте подтверждения от учителя.',
+    successNote: 'Мы сообщим вам, когда ваш аккаунт будет активирован.',
+    backToLogin: '← Вернуться ко входу',
+    showPassword: 'Показать пароль',
+    hidePassword: 'Скрыть пароль',
+    changeTheme: 'Изменить тему',
+    strengthVeryWeak: 'Очень слабый',
+    strengthWeak: 'Слабый',
+    strengthMedium: 'Средний',
+    strengthGood: 'Хороший',
+    strengthExcellent: 'Отличный'
+  }
+} as const;
+
+const authText = computed(() => authCopy[appStore.locale]);
 </script>
 
 <template>
@@ -76,41 +129,41 @@ const isDark = ref(true); // Default to dark, assuming handled by parent layout 
         <span class="logo-icon">🎯</span>
         <h1>SkillForge</h1>
       </div>
-      <p class="login-tagline">Платформа для навчання програмуванню</p>
+      <p class="login-tagline">{{ authText.loginTagline }}</p>
 
       <form class="login-form" @submit.prevent="handleLogin">
         <div class="form-group">
           <div class="input-with-icon">
             <span class="input-icon">✉️</span>
-            <input type="email" v-model="loginEmail" placeholder="Електронна пошта" autocomplete="email" required>
+            <input type="email" v-model="loginEmail" :placeholder="authText.email" autocomplete="email" required>
           </div>
         </div>
 
         <div class="form-group">
           <div class="input-with-icon">
             <span class="input-icon">🔒</span>
-            <input :type="showPassword ? 'text' : 'password'" v-model="loginPassword" placeholder="Пароль" autocomplete="current-password" required>
-            <button type="button" class="password-toggle" @click="showPassword = !showPassword" aria-label="Показати пароль">{{ showPassword ? '🙈' : '👁️' }}</button>
+            <input :type="showPassword ? 'text' : 'password'" v-model="loginPassword" :placeholder="authText.password" autocomplete="current-password" required>
+            <button type="button" class="password-toggle" @click="showPassword = !showPassword" :aria-label="showPassword ? authText.hidePassword : authText.showPassword">{{ showPassword ? '🙈' : '👁️' }}</button>
           </div>
         </div>
 
         <button type="submit" class="btn btn-primary btn-block btn-lg">
-          Увійти
+          {{ authText.login }}
         </button>
       </form>
 
       <div class="login-switch">
-        Немає акаунту? <a @click.prevent="activeView = 'register'">Зареєструватися →</a>
+        {{ authText.noAccount }} <a @click.prevent="activeView = 'register'">{{ authText.register }} →</a>
       </div>
 
       <div class="login-footer">
         <div class="flex items-center gap-md" style="justify-content:center;">
           <div class="lang-toggle">
-            <button class="active">🇺🇦 UA</button>
-            <button>RU</button>
+            <button type="button" :class="{ active: appStore.locale === 'uk' }" @click="appStore.setLocale('uk')">🇺🇦 UA</button>
+            <button type="button" :class="{ active: appStore.locale === 'ru' }" @click="appStore.setLocale('ru')">RU</button>
           </div>
-          <button class="theme-toggle" aria-label="Змінити тему">
-            <span class="theme-icon">{{ isDark ? '🌙' : '☀️' }}</span>
+          <button type="button" class="theme-toggle" @click="toggleTheme" :aria-label="authText.changeTheme">
+            <span class="theme-icon">{{ isLightMode ? '☀️' : '🌙' }}</span>
           </button>
         </div>
       </div>
@@ -122,28 +175,28 @@ const isDark = ref(true); // Default to dark, assuming handled by parent layout 
         <span class="logo-icon">🎯</span>
         <h1>SkillForge</h1>
       </div>
-      <p class="login-tagline">Створіть акаунт для навчання</p>
+      <p class="login-tagline">{{ authText.registerTagline }}</p>
 
       <form class="login-form" @submit.prevent="handleRegister">
         <div class="form-group">
           <div class="input-with-icon">
             <span class="input-icon">👤</span>
-            <input type="text" v-model="regName" placeholder="Ім'я для відображення" autocomplete="name" required>
+            <input type="text" v-model="regName" :placeholder="authText.name" autocomplete="name" required>
           </div>
         </div>
 
         <div class="form-group">
           <div class="input-with-icon">
             <span class="input-icon">✉️</span>
-            <input type="email" v-model="regEmail" placeholder="Електронна пошта" autocomplete="email" required>
+            <input type="email" v-model="regEmail" :placeholder="authText.email" autocomplete="email" required>
           </div>
         </div>
 
         <div class="form-group">
           <div class="input-with-icon">
             <span class="input-icon">🔒</span>
-            <input :type="showPassword ? 'text' : 'password'" v-model="regPassword" placeholder="Пароль" autocomplete="new-password" required>
-            <button type="button" class="password-toggle" @click="showPassword = !showPassword" aria-label="Показати пароль">{{ showPassword ? '🙈' : '👁️' }}</button>
+            <input :type="showPassword ? 'text' : 'password'" v-model="regPassword" :placeholder="authText.password" autocomplete="new-password" required>
+            <button type="button" class="password-toggle" @click="showPassword = !showPassword" :aria-label="showPassword ? authText.hidePassword : authText.showPassword">{{ showPassword ? '🙈' : '👁️' }}</button>
           </div>
           <div class="strength-bar">
             <div class="strength-bar-fill" :style="{ width: passwordStrength.pct + '%', background: passwordStrength.color }"></div>
@@ -152,18 +205,18 @@ const isDark = ref(true); // Default to dark, assuming handled by parent layout 
         </div>
 
         <button type="submit" class="btn btn-primary btn-block btn-lg">
-          Зареєструватися
+          {{ authText.register }}
         </button>
       </form>
 
       <div class="login-switch">
-        Вже є акаунт? <a @click.prevent="activeView = 'login'">Увійти →</a>
+        {{ authText.hasAccount }} <a @click.prevent="activeView = 'login'">{{ authText.login }} →</a>
       </div>
 
       <div class="login-footer">
-        <div class="lang-toggle" style="justify-content:center; display:flex;">
-          <button class="active">🇺🇦 UA</button>
-          <button>RU</button>
+        <div class="lang-toggle">
+          <button type="button" :class="{ active: appStore.locale === 'uk' }" @click="appStore.setLocale('uk')">🇺🇦 UA</button>
+          <button type="button" :class="{ active: appStore.locale === 'ru' }" @click="appStore.setLocale('ru')">RU</button>
         </div>
       </div>
     </div>
@@ -172,11 +225,11 @@ const isDark = ref(true); // Default to dark, assuming handled by parent layout 
     <div v-else class="login-view active">
       <div class="success-state">
         <span class="success-icon">🎉</span>
-        <h2>Дякуємо за реєстрацію!</h2>
-        <p>Очікуйте підтвердження від вчителя.</p>
-        <p class="text-muted text-sm mt-md">Ми повідомимо вас, коли ваш акаунт буде активовано.</p>
+        <h2>{{ authText.successTitle }}</h2>
+        <p>{{ authText.successBody }}</p>
+        <p class="text-muted text-sm mt-md">{{ authText.successNote }}</p>
         <div class="mt-lg">
-          <button class="btn btn-secondary" @click.prevent="activeView = 'login'">← Повернутися до входу</button>
+          <button class="btn btn-secondary" @click.prevent="activeView = 'login'">{{ authText.backToLogin }}</button>
         </div>
       </div>
     </div>
@@ -317,6 +370,10 @@ const isDark = ref(true); // Default to dark, assuming handled by parent layout 
 .login-footer {
   text-align: center;
   margin-top: 2rem;
+}
+
+.login-footer > .lang-toggle {
+  display: inline-flex;
 }
 
 /* --- Views transition --- */
