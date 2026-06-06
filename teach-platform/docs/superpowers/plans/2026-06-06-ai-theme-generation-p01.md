@@ -297,7 +297,7 @@ git commit -m "test: cover P-01 theme generation workflow"
 **Files:**
 - Create: `apps/api/src/prompts/theme-plan.types.ts`
 
-- [ ] **Step 1: Create P-01 type and normalizer file**
+- [x] **Step 1: Create P-01 type and normalizer file**
 
 Create `apps/api/src/prompts/theme-plan.types.ts`:
 
@@ -451,7 +451,7 @@ export const normalizeThemePlanOutput = (
 };
 ```
 
-- [ ] **Step 2: Run API typecheck**
+- [x] **Step 2: Run API typecheck**
 
 Run:
 
