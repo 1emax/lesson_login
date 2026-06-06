@@ -469,7 +469,7 @@ Expected: pass with no TypeScript errors.
 - Create: `apps/api/src/prompts/theme-plan.service.ts`
 - Modify: `apps/api/src/prompts/prompts.module.ts`
 
-- [ ] **Step 1: Create the service**
+- [x] **Step 1: Create the service**
 
 Create `apps/api/src/prompts/theme-plan.service.ts`:
 
@@ -785,7 +785,7 @@ export class ThemePlanService {
 }
 ```
 
-- [ ] **Step 2: Register the service**
+- [x] **Step 2: Register the service**
 
 In `apps/api/src/prompts/prompts.module.ts`, import and register:
 
@@ -800,7 +800,7 @@ Update providers and exports:
   exports: [PromptsService, AiService, ThemePlanService]
 ```
 
-- [ ] **Step 3: Run API typecheck**
+- [x] **Step 3: Run API typecheck**
 
 Run:
 
