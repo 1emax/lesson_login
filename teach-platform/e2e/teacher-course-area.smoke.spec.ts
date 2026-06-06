@@ -39,6 +39,15 @@ interface CourseOverviewResponse {
   };
 }
 
+interface GenerationSetResponse {
+  id: string;
+  scopeType: string;
+  courseId: string | null;
+  variantCount: number;
+  pauseMs: number;
+  variants: Array<{ id: string; variantIndex: number; status: string; outputJson: string }>;
+}
+
 const seedDatabase = () => {
   execSync('npx prisma db seed', {
     cwd: apiDir,
@@ -55,11 +64,21 @@ const loginAndGetToken = async (page: Page, email: string, password: string) => 
   return page.evaluate(() => localStorage.getItem('skillforge-token'));
 };
 
-const apiRequest = async <T>(page: Page, token: string | null, path: string): Promise<ApiResponse<T>> => {
+const apiRequest = async <T>(
+  page: Page,
+  token: string | null,
+  path: string,
+  options: { method?: string; body?: unknown } = {}
+): Promise<ApiResponse<T>> => {
   return page.evaluate(
-    async ({ token: authToken, path: apiPath }) => {
+    async ({ token: authToken, path: apiPath, method, body }) => {
       const response = await fetch(`http://localhost:3000/api${apiPath}`, {
-        headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined
+        method,
+        headers: {
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          ...(body ? { 'Content-Type': 'application/json' } : {})
+        },
+        body: body ? JSON.stringify(body) : undefined
       });
       let data = null;
       try {
@@ -69,7 +88,7 @@ const apiRequest = async <T>(page: Page, token: string | null, path: string): Pr
       }
       return { status: response.status, data };
     },
-    { token, path }
+    { token, path, method: options.method || 'GET', body: options.body }
   );
 };
 
@@ -160,5 +179,50 @@ test.describe('teacher course area', () => {
     await expect(page.getByTestId('course-group-tab-all')).toBeVisible();
     await expect(page.getByTestId('course-overview-edit')).toHaveAttribute('href', '/teacher/courses/c_python/edit');
     await expect(page.getByTestId('course-overview-generate')).toHaveAttribute('href', '/teacher/courses/c_python/generate');
+  });
+
+  test('teacher can create default generation variants and append one regeneration', async ({ page, browser }) => {
+    const teacherToken = await loginAndGetToken(page, teacherEmail, teacherPassword);
+    const created = await apiRequest<GenerationSetResponse>(page, teacherToken, '/prompts/generation-sets', {
+      method: 'POST',
+      body: {
+        scopeType: 'course',
+        courseId: 'c_python',
+        variantCount: 3,
+        pauseMs: 0,
+        teacherComments: 'План теми для тесту'
+      }
+    });
+
+    expect(created.status).toBe(201);
+    expect(created.data.courseId).toBe('c_python');
+    expect(created.data.variantCount).toBe(3);
+    expect(created.data.pauseMs).toBe(0);
+    expect(created.data.variants).toHaveLength(3);
+    expect(created.data.variants.map(variant => variant.variantIndex)).toEqual([1, 2, 3]);
+
+    const regenerated = await apiRequest<GenerationSetResponse>(page, teacherToken, `/prompts/generation-sets/${created.data.id}/variants`, {
+      method: 'POST',
+      body: {
+        teacherComments: 'Зроби простіше'
+      }
+    });
+
+    expect(regenerated.status).toBe(201);
+    expect(regenerated.data.variants).toHaveLength(4);
+    expect(regenerated.data.variants.map(variant => variant.variantIndex)).toEqual([1, 2, 3, 4]);
+
+    const studentContext = await browser.newContext();
+    const studentPage = await studentContext.newPage();
+    try {
+      const studentToken = await loginAndGetToken(studentPage, studentEmail, studentPassword);
+      const denied = await apiRequest(studentPage, studentToken, '/prompts/generation-sets', {
+        method: 'POST',
+        body: { scopeType: 'course', courseId: 'c_python', variantCount: 3, pauseMs: 0 }
+      });
+      expect(denied.status).toBe(403);
+    } finally {
+      await studentContext.close();
+    }
   });
 });

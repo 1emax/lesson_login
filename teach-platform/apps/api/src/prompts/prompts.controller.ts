@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
 import { PromptsService } from "./prompts.service";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { TeacherGuard } from "../auth/teacher.guard";
@@ -28,5 +28,28 @@ export class PromptsController {
   @Get("analytics")
   getAnalytics() {
     return this.promptsService.getAnalytics();
+  }
+
+  @UseGuards(JwtAuthGuard, TeacherGuard)
+  @Post("generation-sets")
+  createGenerationSet(@Body() body: {
+    scopeType?: string;
+    courseId?: string;
+    themeId?: string;
+    partId?: string;
+    variantCount?: number;
+    pauseMs?: number;
+    teacherComments?: string;
+  }) {
+    return this.promptsService.createGenerationSet(body);
+  }
+
+  @UseGuards(JwtAuthGuard, TeacherGuard)
+  @Post("generation-sets/:setId/variants")
+  addGenerationVariant(
+    @Param("setId") setId: string,
+    @Body() body: { teacherComments?: string }
+  ) {
+    return this.promptsService.addGenerationVariant(setId, body.teacherComments || '');
   }
 }

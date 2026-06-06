@@ -14,6 +14,7 @@ async function main() {
 
   // Reset dev data so the app shows the same clean state as the design pages.
   await prisma.generationLog.deleteMany();
+  await prisma.generationSet.deleteMany();
   await prisma.promptVersion.deleteMany();
   await prisma.promptTemplate.deleteMany();
   await prisma.homeworkSubmission.deleteMany();
@@ -552,6 +553,43 @@ async function main() {
   });
 
   console.log('Courses, Themes, Parts and Steps seeded.');
+
+  const themePlanTemplate = await prisma.promptTemplate.create({
+    data: {
+      name: 'P-01 Theme Plan',
+      description: 'Generate a course theme structure for teacher review.',
+      versions: {
+        create: {
+          version: 1,
+          content: 'Generate a structured course theme plan in Ukrainian. Return JSON only.',
+          isActive: true
+        }
+      }
+    },
+    include: { versions: true }
+  });
+
+  const partContentTemplate = await prisma.promptTemplate.create({
+    data: {
+      name: 'P-02 Part Content',
+      description: 'Generate explanation, examples, and practice steps for a course part.',
+      versions: {
+        create: {
+          version: 1,
+          content: 'Generate structured lesson part content in Ukrainian. Return JSON only.',
+          isActive: true
+        }
+      }
+    },
+    include: { versions: true }
+  });
+
+  console.log(
+    `Seeded prompt versions: ${[
+      ...themePlanTemplate.versions.map(version => version.id),
+      ...partContentTemplate.versions.map(version => version.id)
+    ].join(', ')}`
+  );
 
   // 6. Seed Heatmap Progresses for the 5 students in Group A to match mockup precisely
   // Green = COMPLETED, Yellow = IN_PROGRESS, Red = NOT_STARTED

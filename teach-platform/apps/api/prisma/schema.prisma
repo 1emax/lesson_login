@@ -291,13 +291,37 @@ model PromptVersion {
   logs     GenerationLog[]
 }
 
-model GenerationLog {
-  id           String   @id @default(uuid())
-  versionId    String
-  inputJson    String
-  outputJson   String
-  qualityScore Int?
-  createdAt    DateTime @default(now())
+model GenerationSet {
+  id             String   @id @default(uuid())
+  scopeType      String
+  courseId       String?
+  themeId        String?
+  partId         String?
+  variantCount   Int      @default(3)
+  pauseMs        Int      @default(10000)
+  teacherComment String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  version PromptVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  logs GenerationLog[]
+}
+
+model GenerationLog {
+  id               String    @id @default(uuid())
+  versionId        String
+  generationSetId  String?
+  variantIndex     Int?
+  parentLogId      String?
+  inputJson        String
+  outputJson       String
+  qualityScore     Int?
+  model            String    @default("gemini-2.5-flash")
+  status           String    @default("GENERATED")
+  teacherComments  String?
+  acceptedAt       DateTime?
+  editedBeforeSave Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+
+  version       PromptVersion  @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  generationSet GenerationSet? @relation(fields: [generationSetId], references: [id], onDelete: Cascade)
 }
