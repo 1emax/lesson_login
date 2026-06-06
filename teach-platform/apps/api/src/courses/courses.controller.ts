@@ -21,6 +21,12 @@ export class CoursesController {
     return this.coursesService.getPart(partId, req.user);
   }
 
+  @UseGuards(JwtAuthGuard, TeacherGuard)
+  @Get(":courseId/teacher-overview")
+  getTeacherCourseOverview(@Param("courseId") courseId: string): Promise<unknown> {
+    return this.coursesService.getTeacherCourseOverview(courseId);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get(":courseId")
   getCourse(@Param("courseId") courseId: string, @Request() req: any) {

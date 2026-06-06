@@ -1,0 +1,141 @@
+import { expect, test, type Page } from '@playwright/test';
+import { execSync } from 'node:child_process';
+import { resolve } from 'node:path';
+
+const apiDir = resolve(process.cwd(), 'apps/api');
+const teacherEmail = process.env.E2E_TEACHER_EMAIL || 'lemaxe@gmail.com';
+const teacherPassword = process.env.E2E_TEACHER_PASSWORD || 'LEmax56';
+const studentEmail = process.env.E2E_STUDENT_EMAIL || 'masha@skillforge.com';
+const studentPassword = process.env.E2E_STUDENT_PASSWORD || 'password123';
+
+interface ApiResponse<T> {
+  status: number;
+  data: T;
+}
+
+interface CourseOverviewResponse {
+  course: { id: string; title: string; icon: string; description: string };
+  summary: {
+    groupsCount: number;
+    studentsCount: number;
+    averageProgress: number;
+    draftStepsCount: number;
+    publishedStepsCount: number;
+    weakConcepts: string[];
+    recentActiveGroup: { id: string; name: string; lastActivityAt: string | null } | null;
+  };
+  groups: Array<{
+    id: string;
+    name: string;
+    membersCount: number;
+    lastActivityAt: string | null;
+    averageProgress: number;
+    helpNeededCount: number;
+  }>;
+  heatmap: {
+    headers: Array<{ id: string; name: string; groupId: string; groupName: string; lastActivityAt: string | null }>;
+    rows: Array<{ id: string; label: string; cells: Array<{ userId: string; status: string }> }>;
+  };
+}
+
+const seedDatabase = () => {
+  execSync('npx prisma db seed', {
+    cwd: apiDir,
+    stdio: 'inherit'
+  });
+};
+
+const loginAndGetToken = async (page: Page, email: string, password: string) => {
+  await page.goto('/login');
+  await page.getByPlaceholder('Електронна пошта').fill(email);
+  await page.getByPlaceholder('Пароль').fill(password);
+  await page.getByRole('button', { name: 'Увійти' }).click();
+  await expect(page).toHaveURL(/\/(student|teacher)/);
+  return page.evaluate(() => localStorage.getItem('skillforge-token'));
+};
+
+const apiRequest = async <T>(page: Page, token: string | null, path: string): Promise<ApiResponse<T>> => {
+  return page.evaluate(
+    async ({ token: authToken, path: apiPath }) => {
+      const response = await fetch(`http://localhost:3000/api${apiPath}`, {
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined
+      });
+      let data = null;
+      try {
+        data = await response.json();
+      } catch {
+        data = null;
+      }
+      return { status: response.status, data };
+    },
+    { token, path }
+  );
+};
+
+test.describe('teacher course area', () => {
+  test.beforeAll(seedDatabase);
+  test.afterAll(seedDatabase);
+
+  test('teacher can read course overview while student cannot', async ({ page, browser }) => {
+    const teacherToken = await loginAndGetToken(page, teacherEmail, teacherPassword);
+    const overview = await apiRequest<CourseOverviewResponse>(page, teacherToken, '/courses/c_python/teacher-overview');
+
+    expect(overview.status).toBe(200);
+    expect(overview.data.course).toMatchObject({
+      id: 'c_python',
+      title: expect.stringContaining('Python')
+    });
+    expect(overview.data.summary.groupsCount).toBeGreaterThan(0);
+    expect(overview.data.summary.studentsCount).toBeGreaterThan(0);
+    expect(overview.data.summary.averageProgress).toBeGreaterThanOrEqual(0);
+    expect(overview.data.summary.draftStepsCount).toBeGreaterThanOrEqual(0);
+    expect(overview.data.summary.publishedStepsCount).toBeGreaterThan(0);
+    expect(Array.isArray(overview.data.summary.weakConcepts)).toBe(true);
+    expect(overview.data.summary.recentActiveGroup).toEqual(
+      expect.objectContaining({
+        id: expect.any(String),
+        name: expect.any(String)
+      })
+    );
+    expect(overview.data.groups.length).toBeGreaterThan(0);
+    expect(overview.data.groups[0]).toEqual(
+      expect.objectContaining({
+        id: expect.any(String),
+        name: expect.any(String),
+        membersCount: expect.any(Number),
+        averageProgress: expect.any(Number),
+        helpNeededCount: expect.any(Number)
+      })
+    );
+    expect(overview.data.heatmap.headers.length).toBeGreaterThan(0);
+    expect(overview.data.heatmap.headers[0]).toEqual(
+      expect.objectContaining({
+        id: expect.any(String),
+        name: expect.any(String),
+        groupId: expect.any(String),
+        groupName: expect.any(String)
+      })
+    );
+    expect(overview.data.heatmap.rows.length).toBeGreaterThan(0);
+    expect(overview.data.heatmap.rows[0]).toEqual(
+      expect.objectContaining({
+        id: expect.any(String),
+        label: expect.any(String),
+        cells: expect.any(Array)
+      })
+    );
+
+    const activityOrder = overview.data.groups.map(group => group.lastActivityAt ? new Date(group.lastActivityAt).getTime() : 0);
+    expect(activityOrder).toEqual([...activityOrder].sort((a, b) => b - a));
+
+    const studentContext = await browser.newContext();
+    const studentPage = await studentContext.newPage();
+    try {
+      const studentToken = await loginAndGetToken(studentPage, studentEmail, studentPassword);
+      const denied = await apiRequest(studentPage, studentToken, '/courses/c_python/teacher-overview');
+      expect(denied.status).toBe(403);
+    } finally {
+      await studentContext.close();
+    }
+  });
+});

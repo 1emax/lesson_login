@@ -51,6 +51,24 @@ interface AuthenticatedUser {
   role?: Role | string;
 }
 
+interface CourseOverviewStudent {
+  id: string;
+  name: string;
+  avatarInitials: string;
+  groupId: string;
+  groupName: string;
+  lastActivityAt: Date | null;
+}
+
+interface CourseOverviewGroup {
+  id: string;
+  name: string;
+  membersCount: number;
+  lastActivityAt: Date | null;
+  averageProgress: number;
+  helpNeededCount: number;
+}
+
 @Injectable()
 export class CoursesService {
   constructor(
@@ -100,6 +118,159 @@ export class CoursesService {
       throw new NotFoundException(`Course ${courseId} was not found`);
     }
     return course;
+  }
+
+  async getTeacherCourseOverview(courseId: string) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      include: {
+        themes: {
+          orderBy: { order: 'asc' },
+          include: {
+            parts: {
+              orderBy: { order: 'asc' },
+              include: {
+                steps: {
+                  select: { id: true, published: true }
+                }
+              }
+            }
+          }
+        },
+        groups: {
+          include: {
+            members: { include: { user: true } },
+            sessions: { orderBy: { startedAt: 'desc' }, take: 1 }
+          }
+        }
+      }
+    });
+
+    if (!course) {
+      throw new NotFoundException(`Course ${courseId} was not found`);
+    }
+
+    const parts = course.themes.flatMap(theme => theme.parts);
+    const partIds = parts.map(part => part.id);
+    const steps = parts.flatMap(part => part.steps);
+    const stepIds = steps.map(step => step.id);
+    const allStudents = course.groups.flatMap(group =>
+      group.members.map(member => ({
+        id: member.user.id,
+        name: member.user.name,
+        avatarInitials: member.user.avatarInitials || member.user.name.slice(0, 2).toUpperCase(),
+        groupId: group.id,
+        groupName: group.name,
+        lastActivityAt: null
+      }))
+    );
+
+    const students: CourseOverviewStudent[] = await Promise.all(
+      allStudents.map(async student => ({
+        ...student,
+        lastActivityAt: await this.latestStudentCourseActivity(student.id, partIds, stepIds)
+      }))
+    );
+
+    const groups: CourseOverviewGroup[] = await Promise.all(
+      course.groups.map(async group => {
+        const memberIds = group.members.map(member => member.userId);
+        const groupStudents = students.filter(student => student.groupId === group.id);
+        const [helpNeededCount, averageProgress] = await Promise.all([
+          this.prisma.helpRequest.count({
+            where: {
+              userId: { in: memberIds },
+              partId: { in: partIds },
+              status: 'OPEN'
+            }
+          }),
+          this.averageProgressForUsers(memberIds, partIds)
+        ]);
+        const lastActivityAt = this.latestDate([
+          ...groupStudents.map(student => student.lastActivityAt),
+          group.sessions[0]?.startedAt || null
+        ]);
+
+        return {
+          id: group.id,
+          name: group.name,
+          membersCount: group.members.length,
+          lastActivityAt,
+          averageProgress,
+          helpNeededCount
+        };
+      })
+    );
+
+    const orderedGroups = groups.sort((a, b) => {
+      const aTime = a.lastActivityAt ? a.lastActivityAt.getTime() : 0;
+      const bTime = b.lastActivityAt ? b.lastActivityAt.getTime() : 0;
+      return bTime - aTime || a.name.localeCompare(b.name, 'uk');
+    });
+
+    const orderedStudents = orderedGroups.flatMap(group =>
+      students
+        .filter(student => student.groupId === group.id)
+        .sort((a, b) => {
+          const aTime = a.lastActivityAt ? a.lastActivityAt.getTime() : 0;
+          const bTime = b.lastActivityAt ? b.lastActivityAt.getTime() : 0;
+          return bTime - aTime || a.name.localeCompare(b.name, 'uk');
+        })
+    );
+
+    const heatmapRows = await Promise.all(
+      course.themes.map(async theme => ({
+        id: theme.id,
+        label: theme.title,
+        cells: await Promise.all(
+          orderedStudents.map(async student => ({
+            userId: student.id,
+            status: await this.themeStatusForUser(student.id, theme.parts.map(part => part.id))
+          }))
+        )
+      }))
+    );
+
+    const publishedStepsCount = steps.filter(step => step.published).length;
+    const draftStepsCount = steps.filter(step => !step.published).length;
+
+    return {
+      course: {
+        id: course.id,
+        title: course.title,
+        icon: course.icon || '📚',
+        description: course.description || ''
+      },
+      summary: {
+        groupsCount: orderedGroups.length,
+        studentsCount: orderedStudents.length,
+        averageProgress: await this.averageProgressForUsers(orderedStudents.map(student => student.id), partIds),
+        draftStepsCount,
+        publishedStepsCount,
+        weakConcepts: heatmapRows
+          .filter(row => row.cells.some(cell => cell.status !== ProgressStatus.COMPLETED))
+          .slice(0, 3)
+          .map(row => row.label),
+        recentActiveGroup: orderedGroups[0]
+          ? {
+              id: orderedGroups[0].id,
+              name: orderedGroups[0].name,
+              lastActivityAt: orderedGroups[0].lastActivityAt
+            }
+          : null
+      },
+      groups: orderedGroups,
+      heatmap: {
+        headers: orderedStudents.map(student => ({
+          id: student.id,
+          name: student.name.split(' ')[0],
+          groupId: student.groupId,
+          groupName: student.groupName,
+          lastActivityAt: student.lastActivityAt
+        })),
+        rows: heatmapRows
+      }
+    };
   }
 
   async getProgress(userId: string, courseId: string) {
@@ -619,6 +790,78 @@ export class CoursesService {
     } catch {
       throw new BadRequestException(`${fieldName} must be valid JSON`);
     }
+  }
+
+  private latestDate(values: Array<Date | null | undefined>) {
+    const timestamps = values
+      .filter((value): value is Date => Boolean(value))
+      .map(value => value.getTime());
+    if (timestamps.length === 0) return null;
+    return new Date(Math.max(...timestamps));
+  }
+
+  private async latestStudentCourseActivity(userId: string, partIds: string[], stepIds: string[]) {
+    const [submission, progress, help] = await Promise.all([
+      this.prisma.submission.findFirst({
+        where: { userId, stepId: { in: stepIds } },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true }
+      }),
+      this.prisma.partProgress.findFirst({
+        where: { userId, partId: { in: partIds } },
+        orderBy: { updatedAt: 'desc' },
+        select: { updatedAt: true }
+      }),
+      this.prisma.helpRequest.findFirst({
+        where: { userId, partId: { in: partIds } },
+        orderBy: { updatedAt: 'desc' },
+        select: { updatedAt: true }
+      })
+    ]);
+
+    return this.latestDate([submission?.createdAt, progress?.updatedAt, help?.updatedAt]);
+  }
+
+  private async averageProgressForUsers(userIds: string[], partIds: string[]) {
+    if (userIds.length === 0 || partIds.length === 0) return 0;
+
+    const progresses = await this.prisma.partProgress.findMany({
+      where: { userId: { in: userIds }, partId: { in: partIds } },
+      select: { userId: true, status: true }
+    });
+
+    const userAverages = userIds.map(userId => {
+      const completed = progresses.filter(progress =>
+        progress.userId === userId && progress.status === ProgressStatus.COMPLETED
+      ).length;
+      return Math.round((completed / partIds.length) * 100);
+    });
+
+    return Math.round(userAverages.reduce((sum, value) => sum + value, 0) / userAverages.length);
+  }
+
+  private async themeStatusForUser(userId: string, partIds: string[]) {
+    if (partIds.length === 0) return ProgressStatus.NOT_STARTED;
+
+    const progresses = await this.prisma.partProgress.findMany({
+      where: { userId, partId: { in: partIds } },
+      select: { status: true }
+    });
+
+    if (progresses.length === 0) return ProgressStatus.NOT_STARTED;
+    if (progresses.every(progress => progress.status === ProgressStatus.COMPLETED)) {
+      return ProgressStatus.COMPLETED;
+    }
+    if (progresses.some(progress => progress.status === ProgressStatus.IN_PROGRESS)) {
+      return ProgressStatus.IN_PROGRESS;
+    }
+    if (progresses.some(progress => progress.status === ProgressStatus.PENDING_UNLOCK)) {
+      return ProgressStatus.PENDING_UNLOCK;
+    }
+    if (progresses.some(progress => progress.status === ProgressStatus.NOT_STARTED)) {
+      return ProgressStatus.NOT_STARTED;
+    }
+    return ProgressStatus.LOCKED;
   }
 
   private async getPublishedCourseForStudent(courseId: string) {
