@@ -65,6 +65,14 @@ lesson steps.
 
 ### Slice 3: AI Part And Exercise Generation P-02/P-03
 
+Spec:
+
+- `docs/superpowers/specs/2026-06-06-ai-part-exercise-generation-p02-p03-design.md`
+
+Plan:
+
+- `docs/superpowers/plans/2026-06-06-ai-part-exercise-generation-p02-p03.md`
+
 Builds:
 
 - part-content generation from an accepted theme-plan part;
@@ -78,6 +86,14 @@ This slice turns accepted structure into teachable draft content, but the
 teacher still publishes manually.
 
 ### Slice 4: Course Editor Upgrade
+
+Spec:
+
+- `docs/superpowers/specs/2026-06-06-course-editor-upgrade-design.md`
+
+Plan:
+
+- `docs/superpowers/plans/2026-06-06-course-editor-upgrade.md`
 
 Builds:
 
@@ -93,6 +109,14 @@ Builds:
 This slice improves teacher editing ergonomics after generated drafts exist.
 
 ### Slice 5: Skill Gate And Repair Generation P-04/P-05
+
+Spec:
+
+- `docs/superpowers/specs/2026-06-06-skill-gate-repair-p04-p05-design.md`
+
+Plan:
+
+- `docs/superpowers/plans/2026-06-06-skill-gate-repair-p04-p05.md`
 
 Builds:
 
