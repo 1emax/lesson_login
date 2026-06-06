@@ -2137,7 +2137,7 @@ git commit -m "Update teacher course and AI navigation"
 - No production code changes expected.
 - Test: existing focused smoke tests.
 
-- [ ] **Step 1: Run API typecheck**
+- [x] **Step 1: Run API typecheck**
 
 Run:
 
@@ -2147,7 +2147,7 @@ npm run typecheck --workspace apps/api
 
 Expected: pass.
 
-- [ ] **Step 2: Run web typecheck**
+- [x] **Step 2: Run web typecheck**
 
 Run:
 
@@ -2157,7 +2157,7 @@ npm run typecheck --workspace apps/web
 
 Expected: pass.
 
-- [ ] **Step 3: Run course area smoke**
+- [x] **Step 3: Run course area smoke**
 
 Run:
 
@@ -2167,7 +2167,7 @@ npx playwright test e2e/teacher-course-area.smoke.spec.ts
 
 Expected: all tests pass.
 
-- [ ] **Step 4: Run existing course editor smoke**
+- [x] **Step 4: Run existing course editor smoke**
 
 Run:
 
@@ -2177,7 +2177,7 @@ npx playwright test e2e/teacher-courses.smoke.spec.ts
 
 Expected: pass at `/teacher/courses/c_python/edit`.
 
-- [ ] **Step 5: Run role-boundary smoke**
+- [x] **Step 5: Run role-boundary smoke**
 
 Run:
 
@@ -2187,7 +2187,7 @@ npx playwright test e2e/api-role-boundaries.smoke.spec.ts
 
 Expected: pass. The new teacher-only course overview and generation endpoints are already covered in `teacher-course-area.smoke.spec.ts`.
 
-- [ ] **Step 6: Run full smoke if time allows**
+- [x] **Step 6: Run full smoke if time allows**
 
 Run:
 
@@ -2197,7 +2197,7 @@ npm run smoke
 
 Expected: all smoke tests pass. If runtime is too long, record which focused smokes passed and which full run was not executed.
 
-- [ ] **Step 7: Commit verification-only docs if a note was added**
+- [x] **Step 7: Commit verification-only docs if a note was added**
 
 If implementation notes are added to docs, commit them:
 
