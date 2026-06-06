@@ -7,6 +7,7 @@ const teacherEmail = process.env.E2E_TEACHER_EMAIL || 'lemaxe@gmail.com';
 const teacherPassword = process.env.E2E_TEACHER_PASSWORD || 'LEmax56';
 const studentEmail = process.env.E2E_STUDENT_EMAIL || 'masha@skillforge.com';
 const studentPassword = process.env.E2E_STUDENT_PASSWORD || 'password123';
+const validHeatmapStatuses = ['COMPLETED', 'IN_PROGRESS', 'NOT_STARTED', 'LOCKED', 'PENDING_UNLOCK'];
 
 interface ApiResponse<T> {
   status: number;
@@ -124,6 +125,12 @@ test.describe('teacher course area', () => {
         cells: expect.any(Array)
       })
     );
+    for (const row of overview.data.heatmap.rows) {
+      expect(row.cells).toHaveLength(overview.data.heatmap.headers.length);
+      for (const cell of row.cells) {
+        expect(validHeatmapStatuses).toContain(cell.status);
+      }
+    }
 
     const activityOrder = overview.data.groups.map(group => group.lastActivityAt ? new Date(group.lastActivityAt).getTime() : 0);
     expect(activityOrder).toEqual([...activityOrder].sort((a, b) => b - a));

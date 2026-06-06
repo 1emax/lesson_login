@@ -139,7 +139,18 @@ export class CoursesService {
         },
         groups: {
           include: {
-            members: { include: { user: true } },
+            members: {
+              select: {
+                userId: true,
+                user: {
+                  select: {
+                    id: true,
+                    name: true,
+                    avatarInitials: true
+                  }
+                }
+              }
+            },
             sessions: { orderBy: { startedAt: 'desc' }, take: 1 }
           }
         }
@@ -233,6 +244,7 @@ export class CoursesService {
 
     const publishedStepsCount = steps.filter(step => step.published).length;
     const draftStepsCount = steps.filter(step => !step.published).length;
+    const recentActiveGroup = orderedGroups.find(group => group.lastActivityAt);
 
     return {
       course: {
@@ -251,11 +263,11 @@ export class CoursesService {
           .filter(row => row.cells.some(cell => cell.status !== ProgressStatus.COMPLETED))
           .slice(0, 3)
           .map(row => row.label),
-        recentActiveGroup: orderedGroups[0]
+        recentActiveGroup: recentActiveGroup
           ? {
-              id: orderedGroups[0].id,
-              name: orderedGroups[0].name,
-              lastActivityAt: orderedGroups[0].lastActivityAt
+              id: recentActiveGroup.id,
+              name: recentActiveGroup.name,
+              lastActivityAt: recentActiveGroup.lastActivityAt
             }
           : null
       },
@@ -845,14 +857,19 @@ export class CoursesService {
 
     const progresses = await this.prisma.partProgress.findMany({
       where: { userId, partId: { in: partIds } },
-      select: { status: true }
+      select: { partId: true, status: true }
     });
 
     if (progresses.length === 0) return ProgressStatus.NOT_STARTED;
-    if (progresses.every(progress => progress.status === ProgressStatus.COMPLETED)) {
+    const completedPartIds = new Set(
+      progresses
+        .filter(progress => progress.status === ProgressStatus.COMPLETED)
+        .map(progress => progress.partId)
+    );
+    if (partIds.every(partId => completedPartIds.has(partId))) {
       return ProgressStatus.COMPLETED;
     }
-    if (progresses.some(progress => progress.status === ProgressStatus.IN_PROGRESS)) {
+    if (completedPartIds.size > 0 || progresses.some(progress => progress.status === ProgressStatus.IN_PROGRESS)) {
       return ProgressStatus.IN_PROGRESS;
     }
     if (progresses.some(progress => progress.status === ProgressStatus.PENDING_UNLOCK)) {
