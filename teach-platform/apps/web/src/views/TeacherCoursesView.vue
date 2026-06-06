@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { api } from '@/api';
 import BaseButton from '@/components/ui/BaseButton.vue';
 
@@ -497,9 +497,14 @@ onMounted(loadCourses);
         <h1 class="mb-xs">Редактор курсу</h1>
         <p class="text-secondary">Редагування тем, частин, кроків, JSON контенту і публікації.</p>
       </div>
-      <BaseButton variant="secondary" size="sm" @click="loadCourse" :isLoading="isLoading">
-        Оновити
-      </BaseButton>
+      <div class="editor-header-actions">
+        <RouterLink v-if="selectedCourseId" class="btn btn-secondary btn-sm" :to="`/teacher/courses/${selectedCourseId}/generate`">
+          🤖 AI
+        </RouterLink>
+        <BaseButton variant="secondary" size="sm" @click="loadCourse" :isLoading="isLoading">
+          Оновити
+        </BaseButton>
+      </div>
     </div>
 
     <div v-if="message" class="editor-banner editor-banner--success">{{ message }}</div>
@@ -800,6 +805,13 @@ onMounted(loadCourses);
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
+}
+
+.editor-header-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .editor-banner {
