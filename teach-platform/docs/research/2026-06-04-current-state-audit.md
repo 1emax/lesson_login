@@ -68,7 +68,7 @@ in that route sweep.
 | Teacher dashboard | stats, groups, heatmap, activity, unlock/help notifications | Working/partial | `TeacherDashboardView`, `StudentsService`, `/teacher` browser route | Replace HTML-string notifications and fake AI draft notification. |
 | Student/group management | pending approvals, groups, student/course assignment | Working | `TeacherUsersView`, `StudentsService`, `teacher-users` smoke | Keep simple group-course assignment model. |
 | Manual course editor | course/theme/part/step CRUD, guided JSON editor, publish toggle | Working/partial | `TeacherCoursesView`, `CoursesService`, `teacher-courses` smoke | Upgrade toward `pages/course-editor.html`; add AI generation actions. |
-| AI generator | theme/part generation UI and workflow | Missing | `pages/ai-generator-v2-split.html`, no router entry/view/endpoints | Build as next major feature. |
+| AI generator | scoped route, variant controls, append-only generation history | Partial/foundation | `TeacherAiGeneratorView`, `/prompts/generation-sets`, `teacher-course-area` smoke, Browser check | Continue with real P-01/P-02 generation and accept/save draft workflow. |
 | Live lesson | active session, presence, state counts, help, summary | Working | `LessonsService`, `LessonsGateway`, `LiveLessonView`, `live-help` smoke | Improve repair-round command and state accuracy later. |
 | Watch student | workspace stream, student cursor, teacher cursor overlay | Partial | `WatchStudentView`, `watch` store, Socket.IO gateway | Keep lower priority; make durable reconstruction later. |
 | Homework | draft from lesson data, edit, publish, student submit | Working/partial | `HomeworkView`, `HomeworkService`, `homework` smoke | Wire real AI generation and homework-to-diagnostics feedback. |
@@ -86,7 +86,7 @@ in that route sweep.
 | Lessons | live session, start/end, student context, summary, presence | Working | Socket gateway persists student status snapshots. |
 | Help | open, create, answer | Working | Help resolution smoke passes. |
 | Homework | draft, create, course list, student list, submit | Working/partial | Draft logic is deterministic, not AI-generated. |
-| Prompts | generate homework, diagnose, analytics | Partial | Hardcoded prompts; no P-01 to P-05; no log writes. |
+| Prompts | homework, diagnose, analytics, generation-set variant logs | Partial | Homework/diagnose still use hardcoded prompts; generation sets write `GenerationLog`; no real P-01 to P-05 content endpoints yet. |
 | Sandbox | `/sandbox/run` | Dev-working | Local process execution is not production-grade isolation. |
 
 ## Frontend Route Map
@@ -105,7 +105,7 @@ in that route sweep.
 | `/teacher/watch/:id` | `WatchStudentView` | Passed in detailed UI audit | Partial socket reconstruction; placeholder without active stream. |
 | `/teacher/homework` | `HomeworkView` | Passed | Real draft/publish surface. |
 | `/teacher/analytics/ai` | `AiAnalyticsView` | Passed | Shell works; data not meaningful until logs exist. |
-| `/teacher/ai-generator` | Missing | Not available | Needed for `ai-generator-v2-split.html`. |
+| `/teacher/ai-generator` | `TeacherAiGeneratorView` | Passed in 2026-06-06 course-area smoke and Browser check | Basic variant shell exists; not yet the full `ai-generator-v2-split.html` workflow. |
 
 ## Design Source Map
 
@@ -176,10 +176,10 @@ Watch student -> WatchStudentView/watch store/socket gateway -> live workspace a
 ### AI Content And Analytics
 
 ```text
-AI schema -> Prisma PromptTemplate/PromptVersion/GenerationLog -> logging tables exist -> no service wiring uses them for generation -> implement prompt-runtime service before building analytics polish
-AI service -> AiService/PromptsService -> Gemini fallback works and hardcoded homework/diagnose prompts exist -> useful fallback behavior exists -> replace hardcoded prompts with DB prompt versions and generation logs
-AI generator UI -> pages/ai-generator-v2-split.html -> target split design exists -> no Vue route/view/API endpoints implement it -> primary missing product workflow
-AI route gap -> AppLayout links only /teacher/analytics/ai, router has no AI generator route -> selected design exists but no app route -> implementation plan must add /teacher/ai-generator and navigation
+AI schema -> Prisma PromptTemplate/PromptVersion/GenerationSet/GenerationLog -> generation-set variants now log prompt version/model/input/output -> extend this to every AI call before analytics trust
+AI service -> AiService/PromptsService -> Gemini fallback works; homework/diagnose remain hardcoded while generation-set variants use active prompt versions -> replace remaining hardcoded prompts with DB prompt versions and logs
+AI generator UI -> TeacherAiGeneratorView + pages/ai-generator-v2-split.html -> scoped Vue route exists with variant count, pause, comments, tabs, single regeneration, and append-only history -> still missing real P-01/P-02 content review/acceptance workflow
+AI route gap -> AppLayout + TeacherDashboardView -> /teacher/ai-generator route, topbar link, and dashboard quick action now exist -> keep /teacher/analytics/ai as separate analytics route
 AI generator tags -> pages/ai-generator-v1-wizard.html -> only concept tag styling/idea should be borrowed -> do not implement wizard variant
 AI analytics -> AiAnalyticsView + /prompts/analytics -> route works, but falls back to synthetic/default visual values when logs are empty -> analytics should wait until real GenerationLog data exists
 ```
@@ -218,15 +218,17 @@ AI rate limiting -> prompts endpoints -> no rate limit found -> add before broad
 - Repair homework drafts exist, but diagnostics and feedback loops are shallow.
 - Watch student streams current workspace state, but is not full durable
   workspace reconstruction.
-- AI analytics loads but is not meaningful until real generation logs exist.
+- AI generator foundation exists, but does not yet save accepted generated
+  content into course drafts.
+- AI analytics loads but is not meaningful until broader real generation logs
+  exist across homework/diagnose/P-01..P-05.
 - i18n exists but many touched UI strings remain hardcoded.
 
 ## Missing
 
 - AI content generation pipeline P-01 through P-05.
-- AI generator Vue route/view based on `pages/ai-generator-v2-split.html`.
 - Course editor "Generate with AI" integration.
-- PromptTemplate/PromptVersion runtime selection for AI calls.
+- PromptTemplate/PromptVersion runtime selection for all AI calls.
 - GenerationLog writes for every AI call.
 - Regeneration with comments and per-part/per-step review/acceptance.
 - Rate limiting for AI generation calls.

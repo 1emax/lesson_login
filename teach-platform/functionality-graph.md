@@ -149,13 +149,13 @@ graph TB
 | **P-03: Generate exercises** | ❌ No UI | ❌ No endpoint | ❌ Not implemented | — | ❌ |
 | **P-04: Generate skill gates** | ❌ No UI | ❌ No endpoint | ❌ Not implemented | — | ❌ |
 | **P-05: Generate repair drills** | ❌ No UI | ❌ No endpoint | ❌ Not implemented | — | ❌ |
-| Teacher input: scope + notes | ❌ No UI | ❌ No endpoint | — | — | ❌ |
-| Regenerate with comments | ❌ No UI | ❌ No endpoint | — | — | ❌ |
+| Teacher input: scope + notes | `TeacherAiGeneratorView` | `POST /prompts/generation-sets` | `PromptsService` | `GenerationSet` | ⚠️ |
+| Regenerate with comments | `TeacherAiGeneratorView` | `POST /prompts/generation-sets/:setId/variants` | `PromptsService` | `GenerationLog.parentLogId` | ⚠️ |
 | Teacher review/approve cycle | ❌ No UI | ❌ No endpoint | — | — | ❌ |
-| AI Content Generator page | ❌ No route | — | — | — | ❌ |
+| AI Content Generator page | `TeacherAiGeneratorView` | `POST /prompts/generation-sets` | `PromptsService` | `GenerationSet, GenerationLog` | ⚠️ |
 | "Generate with AI" in course editor | ❌ No buttons | — | — | — | ❌ |
-| Use DB prompt templates (not hardcoded) | — | — | ❌ Uses hardcoded strings | `PromptTemplate, PromptVersion` | ❌ |
-| Log generations to GenerationLog | — | — | ❌ Not wired | `GenerationLog` | ❌ |
+| Use DB prompt templates (not hardcoded) | — | `POST /prompts/generation-sets*` | ⚠️ Generation sets use active prompt versions; homework/diagnose still hardcoded | `PromptTemplate, PromptVersion` | ⚠️ |
+| Log generations to GenerationLog | — | `POST /prompts/generation-sets*` | `PromptsService` | `GenerationLog` | ⚠️ |
 | **P-07: Generate group homework** | `HomeworkView` | `POST /prompts/generate-homework` | `PromptsService` (hardcoded prompt) | — | ⚠️ |
 | **P-10: Diagnose student struggle** | — | `POST /prompts/diagnose` | `PromptsService` (hardcoded prompt) | — | ⚠️ |
 | Prompt analytics | `AiAnalyticsView` | `GET /prompts/analytics` | `PromptsService` | `PromptVersion` | ⚠️ |
@@ -320,8 +320,8 @@ graph TB
 ```mermaid
 pie title Feature Implementation Status
     "Implemented" : 57
-    "Partial" : 11
-    "Not Implemented" : 21
+    "Partial" : 16
+    "Not Implemented" : 16
 ```
 
 ### By Area
@@ -340,11 +340,11 @@ pie title Feature Implementation Status
 | Security | 9 | 1 | 2 | 75% |
 
 > [!IMPORTANT]
-> **The AI Content Creation Pipeline (0% core features) is the platform's primary content creation path.** The manual course editor works as a fallback, but the product vision is that teachers should NOT need to write all content manually.
+> **The AI Content Creation Pipeline is still incomplete.** The first generator foundation now exists (route, variant shell, and generation-set logs), but P-01/P-02/P-03/P-04/P-05 content generation and accept/save drafts remain the primary unfinished product path.
 
 ### Priority Order For Remaining Work
 
-1. **AI Content Pipeline** — P-01 + P-02 endpoints, generation logging, prompt template wiring, course editor AI buttons, AI content generator page
+1. **AI Content Pipeline** — P-01 + P-02 endpoints, prompt template wiring beyond the generator foundation, course editor AI buttons, accept/save generated drafts
 2. **Homework publish endpoint** — no `PATCH` to change status from DRAFT → PUBLISHED
 3. **Progress hardening** — server-side part completion
 4. **Skill Gate + Repair** — core pedagogical differentiator (`SkillGateCard` component exists, backend logic missing)
