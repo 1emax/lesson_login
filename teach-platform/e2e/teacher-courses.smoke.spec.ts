@@ -31,7 +31,7 @@ test.describe('teacher course editor smoke', () => {
     const partTitle = `Smoke part ${Date.now()}`;
 
     await loginTeacher(page);
-    await page.goto('/teacher/courses');
+    await page.goto('/teacher/courses/c_python/edit');
 
     await expect(page.getByTestId('guided-mode-tab')).toBeVisible();
     await expect(page.getByText('Контент кроку')).toBeVisible();

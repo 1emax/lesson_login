@@ -82,7 +82,10 @@ const visibleRows = computed(() => {
   const indexes = visibleHeaderIndexes.value.map(item => item.index);
   return rows.map(row => ({
     ...row,
-    cells: indexes.map(index => row.cells[index]).filter((cell): cell is HeatmapCell => Boolean(cell))
+    cells: indexes.map(index => row.cells[index] ?? {
+      userId: overview.value?.heatmap.headers[index]?.id || `missing-${index}`,
+      status: 'LOCKED' as HeatmapStatus
+    })
   }));
 });
 
@@ -171,7 +174,7 @@ onMounted(loadOverview);
           <div class="overview-title-row">
             <span class="overview-icon">{{ overview.course.icon || '📚' }}</span>
             <div>
-              <h1>{{ overview.course.icon || '📚' }} {{ overview.course.title }}</h1>
+              <h1>{{ overview.course.title }}</h1>
               <p class="text-secondary">{{ overview.course.description || 'Огляд навчального стану курсу.' }}</p>
             </div>
           </div>

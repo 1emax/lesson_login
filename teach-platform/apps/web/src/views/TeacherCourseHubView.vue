@@ -45,16 +45,16 @@ onMounted(loadCourses);
       </button>
     </div>
 
-    <div v-if="error" class="course-state course-state--error mb-lg">
-      <span>⚠️</span>
-      <span>{{ error }}</span>
-    </div>
-
     <div v-if="isLoading" class="course-state">
       Завантаження курсів...
     </div>
 
-    <div v-else-if="!error && sortedCourses.length === 0" class="course-state">
+    <div v-else-if="error" class="course-state course-state--error">
+      <span>⚠️</span>
+      <span>{{ error }}</span>
+    </div>
+
+    <div v-else-if="sortedCourses.length === 0" class="course-state">
       Курсів поки що немає.
     </div>
 

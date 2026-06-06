@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/api';
 import BaseButton from '@/components/ui/BaseButton.vue';
 
@@ -71,6 +72,9 @@ const isSaving = ref(false);
 const message = ref('');
 const error = ref('');
 const editorMode = ref<EditorMode>('guided');
+const route = useRoute();
+const router = useRouter();
+const routeCourseId = computed(() => typeof route.params.courseId === 'string' ? route.params.courseId : '');
 
 const courseForm = ref({ title: '', icon: '', description: '' });
 const partForm = ref({ title: '', stepsCount: 0 });
@@ -265,7 +269,9 @@ const loadCourses = async () => {
   try {
     const response = await api.get('/courses');
     courses.value = response.data;
-    if (!selectedCourseId.value && courses.value.length > 0) {
+    if (routeCourseId.value && courses.value.some(courseItem => courseItem.id === routeCourseId.value)) {
+      selectedCourseId.value = routeCourseId.value;
+    } else if (!selectedCourseId.value && courses.value.length > 0) {
       selectedCourseId.value = courses.value[0].id;
     }
   } catch (loadError) {
@@ -462,7 +468,19 @@ const saveStep = async () => {
   }
 };
 
+const selectCourse = (courseId: string) => {
+  selectedCourseId.value = courseId;
+  if (routeCourseId.value !== courseId) {
+    router.push(`/teacher/courses/${courseId}/edit`);
+  }
+};
+
 watch(selectedCourseId, loadCourse);
+watch(routeCourseId, nextCourseId => {
+  if (nextCourseId && nextCourseId !== selectedCourseId.value) {
+    selectedCourseId.value = nextCourseId;
+  }
+});
 watch(selectedPartId, loadPart);
 watch(selectedStepId, applyStepToForm);
 
@@ -473,8 +491,11 @@ onMounted(loadCourses);
   <div class="container-wide mt-xl">
     <div class="editor-header mb-lg">
       <div>
-        <h1 class="mb-xs">Курси</h1>
-        <p class="text-secondary">Мінімальний редактор для сьогоднішніх уроків: назви, частини, кроки, JSON контенту і публікація.</p>
+        <RouterLink v-if="selectedCourseId" class="btn btn-ghost btn-sm mb-sm" :to="`/teacher/courses/${selectedCourseId}`">
+          ← Огляд курсу
+        </RouterLink>
+        <h1 class="mb-xs">Редактор курсу</h1>
+        <p class="text-secondary">Редагування тем, частин, кроків, JSON контенту і публікації.</p>
       </div>
       <BaseButton variant="secondary" size="sm" @click="loadCourse" :isLoading="isLoading">
         Оновити
@@ -490,7 +511,7 @@ onMounted(loadCourses);
         :key="item.id"
         class="course-tab"
         :class="{ active: item.id === selectedCourseId }"
-        @click="selectedCourseId = item.id"
+        @click="selectCourse(item.id)"
       >
         <span>{{ item.icon || '📚' }}</span>
         <span>{{ item.title }}</span>
