@@ -248,4 +248,18 @@ test.describe('teacher course area', () => {
     await page.getByRole('button', { name: /Перегенерувати один/ }).click();
     await expect(page.getByTestId('variant-tab-4')).toBeVisible();
   });
+
+  test('dashboard quick actions route to course hub and AI generator', async ({ page }) => {
+    await loginAndGetToken(page, teacherEmail, teacherPassword);
+    await page.goto('/teacher');
+
+    const quickActions = page.locator('.quick-actions');
+
+    await quickActions.getByText('Редагувати контент').click();
+    await expect(page).toHaveURL(/\/teacher\/courses$/);
+
+    await page.goto('/teacher');
+    await quickActions.getByText('AI Генерація').click();
+    await expect(page).toHaveURL(/\/teacher\/ai-generator$/);
+  });
 });

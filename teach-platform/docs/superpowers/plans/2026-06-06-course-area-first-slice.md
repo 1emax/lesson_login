@@ -2057,7 +2057,7 @@ git commit -m "Add AI generator variant shell"
 - Modify: `apps/web/src/layouts/AppLayout.vue`
 - Test: `e2e/teacher-course-area.smoke.spec.ts`
 
-- [ ] **Step 1: Add route smoke for dashboard quick actions**
+- [x] **Step 1: Add route smoke for dashboard quick actions**
 
 Append:
 
@@ -2075,7 +2075,7 @@ test('dashboard quick actions route to course hub and AI generator', async ({ pa
 });
 ```
 
-- [ ] **Step 2: Run failing quick-action smoke**
+- [x] **Step 2: Run failing quick-action smoke**
 
 Run:
 
@@ -2085,7 +2085,7 @@ npx playwright test e2e/teacher-course-area.smoke.spec.ts -g "dashboard quick ac
 
 Expected: fail because AI generation still points at analytics.
 
-- [ ] **Step 3: Update dashboard quick actions**
+- [x] **Step 3: Update dashboard quick actions**
 
 In `apps/web/src/views/TeacherDashboardView.vue`, replace:
 
@@ -2099,7 +2099,7 @@ with:
             <div class="quick-action animate-slideUp stagger-3" @click="router.push('/teacher/ai-generator')">
 ```
 
-- [ ] **Step 4: Add topbar AI generator link**
+- [x] **Step 4: Add topbar AI generator link**
 
 In `apps/web/src/layouts/AppLayout.vue`, add after the courses link:
 
@@ -2109,7 +2109,7 @@ In `apps/web/src/layouts/AppLayout.vue`, add after the courses link:
 
 Keep the analytics link because analytics is a separate route.
 
-- [ ] **Step 5: Run checks**
+- [x] **Step 5: Run checks**
 
 Run:
 
@@ -2120,7 +2120,7 @@ npx playwright test e2e/teacher-course-area.smoke.spec.ts -g "dashboard quick ac
 
 Expected: typecheck passes and quick-action smoke passes.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Run:
 

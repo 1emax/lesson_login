@@ -291,7 +291,7 @@ const rejectUnlock = async (requestId: string) => {
               <span class="qa-icon">📝</span>
               <span>{{ t('teacher.quick.editContent') }}</span>
             </div>
-            <div class="quick-action animate-slideUp stagger-3" @click="router.push('/teacher/analytics/ai')">
+            <div class="quick-action animate-slideUp stagger-3" @click="router.push('/teacher/ai-generator')">
               <span class="qa-icon">🤖</span>
               <span>{{ t('teacher.quick.aiGen') }}</span>
             </div>
