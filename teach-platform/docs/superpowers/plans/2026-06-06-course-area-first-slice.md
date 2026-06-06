@@ -1726,7 +1726,7 @@ git commit -m "Add AI generation variant storage"
 - Modify: `apps/web/src/views/TeacherAiGeneratorView.vue`
 - Test: `e2e/teacher-course-area.smoke.spec.ts`
 
-- [ ] **Step 1: Add failing generator UI smoke**
+- [x] **Step 1: Add failing generator UI smoke**
 
 Append this test to `e2e/teacher-course-area.smoke.spec.ts`:
 
@@ -1755,7 +1755,7 @@ test('teacher can create and switch AI generation variants in scoped route', asy
 });
 ```
 
-- [ ] **Step 2: Run the failing generator UI smoke**
+- [x] **Step 2: Run the failing generator UI smoke**
 
 Run:
 
@@ -1765,7 +1765,7 @@ npx playwright test e2e/teacher-course-area.smoke.spec.ts -g "teacher can create
 
 Expected: fail because the temporary generator shell has no controls.
 
-- [ ] **Step 3: Replace generator shell with variant UI**
+- [x] **Step 3: Replace generator shell with variant UI**
 
 Replace `apps/web/src/views/TeacherAiGeneratorView.vue` with:
 
@@ -2028,7 +2028,7 @@ const regenerateOne = async () => {
 </style>
 ```
 
-- [ ] **Step 4: Run checks**
+- [x] **Step 4: Run checks**
 
 Run:
 
@@ -2039,7 +2039,7 @@ npx playwright test e2e/teacher-course-area.smoke.spec.ts -g "teacher can create
 
 Expected: web typecheck passes and UI smoke passes.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 Run:
 

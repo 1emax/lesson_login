@@ -225,4 +225,27 @@ test.describe('teacher course area', () => {
       await studentContext.close();
     }
   });
+
+  test('teacher can create and switch AI generation variants in scoped route', async ({ page }) => {
+    await loginAndGetToken(page, teacherEmail, teacherPassword);
+
+    await page.goto('/teacher/courses/c_python/generate');
+    await expect(page.getByRole('heading', { name: /AI Генерація/ })).toBeVisible();
+    await expect(page.getByLabel('Кількість варіантів')).toHaveValue('3');
+    await expect(page.getByLabel('Пауза між запитами')).toHaveValue('10000');
+
+    await page.getByLabel('Пауза між запитами').fill('0');
+    await page.getByRole('button', { name: /Згенерувати/ }).click();
+
+    await expect(page.getByTestId('variant-tab-1')).toBeVisible();
+    await expect(page.getByTestId('variant-tab-2')).toBeVisible();
+    await expect(page.getByTestId('variant-tab-3')).toBeVisible();
+
+    await page.getByTestId('variant-tab-2').click();
+    await expect(page.getByTestId('active-variant-title')).toContainText('Варіант 2');
+
+    await page.getByLabel('Коментар для перегенерації').fill('Зроби коротше');
+    await page.getByRole('button', { name: /Перегенерувати один/ }).click();
+    await expect(page.getByTestId('variant-tab-4')).toBeVisible();
+  });
 });
