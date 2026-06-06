@@ -81,7 +81,7 @@ All endpoints are guarded by `JwtAuthGuard` and `TeacherGuard`.
 **Files:**
 - Create: `e2e/ai-theme-generation.smoke.spec.ts`
 
-- [ ] **Step 1: Create the smoke spec**
+- [x] **Step 1: Create the smoke spec**
 
 Create `e2e/ai-theme-generation.smoke.spec.ts`:
 
@@ -271,7 +271,7 @@ test.describe('AI theme generation P-01', () => {
 });
 ```
 
-- [ ] **Step 2: Run the failing smoke**
+- [x] **Step 2: Run the failing smoke**
 
 Run:
 
@@ -281,7 +281,7 @@ npx playwright test e2e/ai-theme-generation.smoke.spec.ts
 
 Expected: fail because P-01 endpoints do not exist.
 
-- [ ] **Step 3: Commit the failing test**
+- [x] **Step 3: Commit the failing test**
 
 Run:
 
