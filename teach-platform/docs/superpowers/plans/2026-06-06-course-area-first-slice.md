@@ -129,7 +129,7 @@ interface GenerationSetResponse {
 - Modify: `apps/api/src/courses/courses.service.ts`
 - Test: `e2e/teacher-course-area.smoke.spec.ts`
 
-- [ ] **Step 1: Write the failing API smoke test**
+- [x] **Step 1: Write the failing API smoke test**
 
 Create `e2e/teacher-course-area.smoke.spec.ts` with this initial test:
 
@@ -233,7 +233,7 @@ test.describe('teacher course area', () => {
 });
 ```
 
-- [ ] **Step 2: Run the failing test**
+- [x] **Step 2: Run the failing test**
 
 Run:
 
@@ -243,7 +243,7 @@ npx playwright test e2e/teacher-course-area.smoke.spec.ts
 
 Expected: fail because `GET /api/courses/c_python/teacher-overview` does not exist or is captured by `GET /courses/:courseId`.
 
-- [ ] **Step 3: Add the controller route before `GET(":courseId")`**
+- [x] **Step 3: Add the controller route before `GET(":courseId")`**
 
 In `apps/api/src/courses/courses.controller.ts`, add this method above `@Get(":courseId")`:
 
@@ -255,7 +255,7 @@ In `apps/api/src/courses/courses.controller.ts`, add this method above `@Get(":c
   }
 ```
 
-- [ ] **Step 4: Add service interfaces**
+- [x] **Step 4: Add service interfaces**
 
 In `apps/api/src/courses/courses.service.ts`, add these interfaces near the existing local interfaces:
 
@@ -279,7 +279,7 @@ interface CourseOverviewGroup {
 }
 ```
 
-- [ ] **Step 5: Add the overview service method**
+- [x] **Step 5: Add the overview service method**
 
 In `CoursesService`, add:
 
@@ -421,7 +421,7 @@ In `CoursesService`, add:
   }
 ```
 
-- [ ] **Step 6: Add service helpers**
+- [x] **Step 6: Add service helpers**
 
 Add these private helpers below `assertJson`:
 
@@ -489,7 +489,7 @@ Add these private helpers below `assertJson`:
   }
 ```
 
-- [ ] **Step 7: Run the test and typecheck**
+- [x] **Step 7: Run the test and typecheck**
 
 Run:
 
@@ -500,7 +500,7 @@ npx playwright test e2e/teacher-course-area.smoke.spec.ts
 
 Expected: API typecheck passes and the new API smoke passes.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 Run:
 
@@ -520,7 +520,7 @@ git commit -m "Add teacher course overview API"
 - Modify: `apps/web/src/composables/useI18n.ts`
 - Test: `e2e/teacher-course-area.smoke.spec.ts`
 
-- [ ] **Step 1: Extend the smoke test for routes**
+- [x] **Step 1: Extend the smoke test for routes**
 
 Append this test to `e2e/teacher-course-area.smoke.spec.ts`:
 
@@ -542,7 +542,7 @@ test('teacher can navigate course hub and overview', async ({ page }) => {
 });
 ```
 
-- [ ] **Step 2: Run the failing route test**
+- [x] **Step 2: Run the failing route test**
 
 Run:
 
@@ -552,7 +552,7 @@ npx playwright test e2e/teacher-course-area.smoke.spec.ts -g "teacher can naviga
 
 Expected: fail because the hub and overview views do not exist.
 
-- [ ] **Step 3: Create the hub view**
+- [x] **Step 3: Create the hub view**
 
 Create `apps/web/src/views/TeacherCourseHubView.vue`:
 
@@ -716,7 +716,7 @@ onMounted(loadCourses);
 </style>
 ```
 
-- [ ] **Step 4: Create the overview view**
+- [x] **Step 4: Create the overview view**
 
 Create `apps/web/src/views/TeacherCourseOverviewView.vue`:
 
@@ -1011,7 +1011,7 @@ onMounted(loadOverview);
 </style>
 ```
 
-- [ ] **Step 5: Add routes**
+- [x] **Step 5: Add routes**
 
 In `apps/web/src/router/index.ts`, add imports:
 
@@ -1033,7 +1033,7 @@ Replace the single course editor route with:
     { path: "/teacher/courses/:courseId/themes/:themeId/parts/:partId/generate", component: TeacherAiGeneratorView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
 ```
 
-- [ ] **Step 6: Add a temporary generator view so routes compile**
+- [x] **Step 6: Add a temporary generator view so routes compile**
 
 Create `apps/web/src/views/TeacherAiGeneratorView.vue` with this temporary shell. Task 5 replaces this shell with the variant UI:
 
@@ -1059,7 +1059,7 @@ const scopeLabel = computed(() => {
 </template>
 ```
 
-- [ ] **Step 7: Add i18n keys**
+- [x] **Step 7: Add i18n keys**
 
 In `apps/web/src/composables/useI18n.ts`, add `nav.aiGenerator` to the `TranslationKey` union and translations:
 
@@ -1079,7 +1079,7 @@ Russian:
     "nav.aiGenerator": "AI генерация",
 ```
 
-- [ ] **Step 8: Run checks**
+- [x] **Step 8: Run checks**
 
 Run:
 
@@ -1090,7 +1090,7 @@ npx playwright test e2e/teacher-course-area.smoke.spec.ts -g "teacher can naviga
 
 Expected: web typecheck passes and the route smoke passes.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 Run:
 
@@ -1108,7 +1108,7 @@ git commit -m "Add teacher course hub and overview routes"
 - Modify: `e2e/teacher-courses.smoke.spec.ts`
 - Test: `e2e/teacher-courses.smoke.spec.ts`
 
-- [ ] **Step 1: Update the editor smoke route**
+- [x] **Step 1: Update the editor smoke route**
 
 In `e2e/teacher-courses.smoke.spec.ts`, replace:
 
@@ -1122,7 +1122,7 @@ with:
     await page.goto('/teacher/courses/c_python/edit');
 ```
 
-- [ ] **Step 2: Run the failing editor smoke**
+- [x] **Step 2: Run the failing editor smoke**
 
 Run:
 
@@ -1132,7 +1132,7 @@ npx playwright test e2e/teacher-courses.smoke.spec.ts
 
 Expected: fail because `TeacherCoursesView` does not yet read the route course id consistently.
 
-- [ ] **Step 3: Add route awareness to the editor**
+- [x] **Step 3: Add route awareness to the editor**
 
 At the top of `apps/web/src/views/TeacherCoursesView.vue`, change the imports:
 
@@ -1149,7 +1149,7 @@ const router = useRouter();
 const routeCourseId = computed(() => typeof route.params.courseId === 'string' ? route.params.courseId : '');
 ```
 
-- [ ] **Step 4: Respect route course id during load**
+- [x] **Step 4: Respect route course id during load**
 
 Update `loadCourses`:
 
@@ -1183,7 +1183,7 @@ watch(routeCourseId, nextCourseId => {
 });
 ```
 
-- [ ] **Step 5: Keep URL aligned when switching course tabs**
+- [x] **Step 5: Keep URL aligned when switching course tabs**
 
 Add:
 
@@ -1208,7 +1208,7 @@ with:
         @click="selectCourse(item.id)"
 ```
 
-- [ ] **Step 6: Update the editor header links**
+- [x] **Step 6: Update the editor header links**
 
 Replace the header text block:
 
@@ -1259,7 +1259,7 @@ Add CSS:
 }
 ```
 
-- [ ] **Step 7: Run checks**
+- [x] **Step 7: Run checks**
 
 Run:
 
@@ -1270,7 +1270,7 @@ npx playwright test e2e/teacher-courses.smoke.spec.ts
 
 Expected: typecheck passes and the editor smoke passes at `/teacher/courses/c_python/edit`.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 Run:
 
@@ -1290,7 +1290,7 @@ git commit -m "Move course editor to course edit route"
 - Modify: `apps/api/src/prompts/prompts.service.ts`
 - Test: `e2e/teacher-course-area.smoke.spec.ts`
 
-- [ ] **Step 1: Add failing variant API smoke**
+- [x] **Step 1: Add failing variant API smoke**
 
 Append this test to `e2e/teacher-course-area.smoke.spec.ts`:
 
@@ -1350,7 +1350,7 @@ test('teacher can create default generation variants and append one regeneration
 });
 ```
 
-- [ ] **Step 2: Run the failing variant API smoke**
+- [x] **Step 2: Run the failing variant API smoke**
 
 Run:
 
@@ -1360,7 +1360,7 @@ npx playwright test e2e/teacher-course-area.smoke.spec.ts -g "teacher can create
 
 Expected: fail because generation set endpoints and schema do not exist.
 
-- [ ] **Step 3: Update Prisma schema**
+- [x] **Step 3: Update Prisma schema**
 
 In `apps/api/prisma/schema.prisma`, add this model after `PromptVersion`:
 
@@ -1405,7 +1405,7 @@ model GenerationLog {
 }
 ```
 
-- [ ] **Step 4: Push the schema**
+- [x] **Step 4: Push the schema**
 
 Run from `apps/api`:
 
@@ -1415,7 +1415,7 @@ npx prisma db push --schema prisma/schema.prisma
 
 Expected: Prisma client regenerates and database schema updates.
 
-- [ ] **Step 5: Update seed cleanup and prompt seed**
+- [x] **Step 5: Update seed cleanup and prompt seed**
 
 In `apps/api/prisma/seed.ts`, add generation set cleanup before prompt versions are deleted:
 
@@ -1461,7 +1461,7 @@ Then add this after users/courses are seeded and before homework data that can r
 
 If `seed.ts` already has a better section for prompt seed data, place the block there and keep the same template names.
 
-- [ ] **Step 6: Add prompt controller endpoints**
+- [x] **Step 6: Add prompt controller endpoints**
 
 In `apps/api/src/prompts/prompts.controller.ts`, add:
 
@@ -1496,7 +1496,7 @@ Update imports:
 import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
 ```
 
-- [ ] **Step 7: Add prompt service helpers**
+- [x] **Step 7: Add prompt service helpers**
 
 In `apps/api/src/prompts/prompts.service.ts`, add:
 
@@ -1694,7 +1694,7 @@ Replace `throw new Error` with Nest `NotFoundException` if that import is alread
 import { Injectable, NotFoundException } from "@nestjs/common";
 ```
 
-- [ ] **Step 8: Run schema, seed, typecheck, and smoke**
+- [x] **Step 8: Run schema, seed, typecheck, and smoke**
 
 Run:
 
@@ -1709,7 +1709,7 @@ Run the Prisma commands from `apps/api`. Run the typecheck and Playwright comman
 
 Expected: schema push succeeds, seed succeeds, API typecheck passes, and the variant API smoke passes.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 Run:
 
