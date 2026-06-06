@@ -10,6 +10,7 @@ type TranslationKey =
   | "nav.lesson"
   | "nav.homework"
   | "nav.analytics"
+  | "nav.aiGenerator"
   | "auth.tagline"
   | "auth.login"
   | "auth.register"
@@ -133,6 +134,7 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
     "nav.lesson": "Живий урок",
     "nav.homework": "ДЗ",
     "nav.analytics": "AI аналітика",
+    "nav.aiGenerator": "AI генерація",
     "auth.tagline": "Платформа для практики, діагностики та живих уроків",
     "auth.login": "Увійти",
     "auth.register": "Зареєструватися",
@@ -255,6 +257,7 @@ const translations: Record<"uk" | "ru", Record<TranslationKey, string>> = {
     "nav.lesson": "Живой урок",
     "nav.homework": "ДЗ",
     "nav.analytics": "AI аналитика",
+    "nav.aiGenerator": "AI генерация",
     "auth.tagline": "Платформа для практики, диагностики и живых уроков",
     "auth.login": "Войти",
     "auth.register": "Зарегистрироваться",

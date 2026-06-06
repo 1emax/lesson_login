@@ -8,6 +8,9 @@ import LoginView from "@/views/LoginView.vue";
 import PendingApprovalView from "@/views/PendingApprovalView.vue";
 import StudentHomeView from "@/views/StudentHomeView.vue";
 import TeacherDashboardView from "@/views/TeacherDashboardView.vue";
+import TeacherAiGeneratorView from "@/views/TeacherAiGeneratorView.vue";
+import TeacherCourseHubView from "@/views/TeacherCourseHubView.vue";
+import TeacherCourseOverviewView from "@/views/TeacherCourseOverviewView.vue";
 import TeacherCoursesView from "@/views/TeacherCoursesView.vue";
 import WatchStudentView from "@/views/WatchStudentView.vue";
 import TeacherUsersView from "@/views/TeacherUsersView.vue";
@@ -24,7 +27,13 @@ export const router = createRouter({
     { path: "/student/learn/:partId", component: LearningView, meta: { layout: 'app', requiresAuth: true, roles: ['STUDENT'], requiresApproved: true } },
     { path: "/teacher", component: TeacherDashboardView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
     { path: "/teacher/users", component: TeacherUsersView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
-    { path: "/teacher/courses", component: TeacherCoursesView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
+    { path: "/teacher/courses", component: TeacherCourseHubView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
+    { path: "/teacher/courses/:courseId", component: TeacherCourseOverviewView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
+    { path: "/teacher/courses/:courseId/edit", component: TeacherCoursesView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
+    { path: "/teacher/ai-generator", component: TeacherAiGeneratorView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
+    { path: "/teacher/courses/:courseId/generate", component: TeacherAiGeneratorView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
+    { path: "/teacher/courses/:courseId/themes/:themeId/generate", component: TeacherAiGeneratorView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
+    { path: "/teacher/courses/:courseId/themes/:themeId/parts/:partId/generate", component: TeacherAiGeneratorView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
     { path: "/teacher/lesson/group-python-a", redirect: "/teacher/lesson/g_python_a" },
     { path: "/teacher/lesson/:groupId", component: LiveLessonView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },
     { path: "/teacher/watch/:id", component: WatchStudentView, meta: { layout: 'app', requiresAuth: true, roles: ['TEACHER'] } },

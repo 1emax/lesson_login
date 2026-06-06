@@ -145,4 +145,20 @@ test.describe('teacher course area', () => {
       await studentContext.close();
     }
   });
+
+  test('teacher can navigate course hub and overview', async ({ page }) => {
+    await loginAndGetToken(page, teacherEmail, teacherPassword);
+
+    await page.goto('/teacher/courses');
+    await expect(page.getByRole('heading', { name: 'Курси' })).toBeVisible();
+    await expect(page.getByTestId('course-card-c_python')).toBeVisible();
+    await page.getByTestId('open-course-c_python').click();
+
+    await expect(page).toHaveURL(/\/teacher\/courses\/c_python$/);
+    await expect(page.getByRole('heading', { name: /Python/ })).toBeVisible();
+    await expect(page.getByText(/Карта навичок/)).toBeVisible();
+    await expect(page.getByTestId('course-group-tab-all')).toBeVisible();
+    await expect(page.getByTestId('course-overview-edit')).toHaveAttribute('href', '/teacher/courses/c_python/edit');
+    await expect(page.getByTestId('course-overview-generate')).toHaveAttribute('href', '/teacher/courses/c_python/generate');
+  });
 });
